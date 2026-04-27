@@ -9,3 +9,12 @@ services:
       - ./mosquitto/config:/mosquitto/config
       - ./mosquitto/data:/mosquitto/data
       - ./mosquitto/log:/mosquitto/log
+
+  api:
+    build: ./backend
+    container_name: cat-feeder-api
+    restart: unless-stopped
+    depends_on:
+      - mqtt
+    ports:
+      - "8000:8000"
