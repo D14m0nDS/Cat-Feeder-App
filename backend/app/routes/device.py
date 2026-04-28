@@ -2,7 +2,7 @@ from uuid import uuid4
 from fastapi import APIRouter
 
 from app.schemas import FeedRequest, WaterRequest
-from app.mqtt_client import publish_command
+from app.mqtt_client import publish_command, publish_command_and_wait
 
 router = APIRouter(
     prefix="/device",
@@ -49,6 +49,36 @@ def stop_all():
     }
 
     result = publish_command(payload)
+
+    return {
+        "status": "command_published",
+        "command": payload,
+        "mqtt": result
+    }
+
+@router.get("/status")
+def get_status():
+    payload = {
+        "command_id": str(uuid4()),
+        "command": "get_status"
+    }
+
+    result = publish_command_and_wait(payload)
+
+    return {
+        "status": "command_published",
+        "command": payload,
+        "mqtt": result
+    }
+
+@router.post("/restart")
+def restart_device():
+    payload = {
+        "command_id": str(uuid4()),
+        "command": "restart_device"
+    }
+
+    result = publish_command_and_wait(payload)
 
     return {
         "status": "command_published",
