@@ -193,3 +193,22 @@ pyrightconfig.json
 .ionide
 
 # End of https://www.toptal.com/developers/gitignore/api/python,visualstudiocode
+
+# Local environment secrets
+.env
+.env.*
+!.env.example
+
+# Docker / local runtime data
+mosquitto/data/
+mosquitto/log/
+postgres-data/
+
+# Local database dumps / backups
+*.sql
+*.dump
+*.backup
+
+# OS files
+.DS_Store
+Thumbs.db
