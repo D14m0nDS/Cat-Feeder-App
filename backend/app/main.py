@@ -5,6 +5,8 @@ from fastapi import FastAPI
 from app.routes.device import router as device_router
 from app.mqtt_client import connect_mqtt, disconnect_mqtt
 
+from app.routes.schedule import router as schedule_router
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
@@ -29,3 +31,4 @@ def root():
     }
 
 app.include_router(device_router)
+app.include_router(schedule_router)
