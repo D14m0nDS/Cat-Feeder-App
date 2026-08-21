@@ -233,3 +233,4 @@ AGENTS.md
 # Ignore all local history of files
 .history
 .ionide
+mosquitto/data/mosquitto.db

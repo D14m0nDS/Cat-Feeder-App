@@ -66,4 +66,15 @@ def get_schedule_by_id(
     schedule_id: str,
     db: Session = Depends(get_db)
 ):
-    pass
+    statement = select(Schedule).where(
+        Schedule.id == schedule_id
+    )
+
+    schedule = db.scalar(statement)
+
+    if schedule is None: raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="No schedule found"
+    )
+
+    return schedule
