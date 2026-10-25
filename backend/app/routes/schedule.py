@@ -51,6 +51,27 @@ def commit_or_name_conflict(db: Session) -> None:
             detail="Schedule with this name already exists",
         )
 
+
+def lock_all_schedules(db: Session) -> list[Schedule]:
+    statement = (
+        select(Schedule)
+        .options(selectinload(Schedule.feedings))
+        .order_by(Schedule.id)
+        .with_for_update()
+    )
+    return list(db.scalars(statement))
+
+
+def require_schedule(schedule_id: str, schedules: list[Schedule]) -> Schedule:
+    for schedule in schedules:
+        if schedule.id == schedule_id:
+            return schedule
+
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="No schedule found",
+    )
+
 @router.post(
     "/schedule",
     response_model=ScheduleResponse,
@@ -87,6 +108,34 @@ def list_schedules(db: Session = Depends(get_db)):
     )
 
     return list(db.scalars(statement))
+
+
+@router.get(
+    "/schedule/active",
+    response_model=ScheduleResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_active_schedule(db: Session = Depends(get_db)):
+    statement = (
+        select(Schedule)
+        .options(selectinload(Schedule.feedings))
+        .where(Schedule.is_active.is_(True))
+    )
+    active_schedules = list(db.scalars(statement))
+
+    if not active_schedules:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No active schedule",
+        )
+
+    if len(active_schedules) > 1:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="More than one schedule is active",
+        )
+
+    return active_schedules[0]
 
 
 @router.get(
@@ -135,3 +184,53 @@ def delete_schedule(
 
     db.delete(schedule)
     db.commit()
+
+
+@router.post(
+    "/schedule/{schedule_id}/activate",
+    response_model=ScheduleResponse,
+    status_code=status.HTTP_200_OK,
+)
+def activate_schedule(
+    schedule_id: str,
+    db: Session = Depends(get_db),
+):
+    schedules = lock_all_schedules(db)
+    schedule = require_schedule(schedule_id, schedules)
+    now = datetime.now(timezone.utc)
+
+    for other in schedules:
+        if other.id != schedule.id and other.is_active:
+            other.is_active = False
+            other.updated_at = now
+
+    if not schedule.is_active:
+        schedule.is_active = True
+        schedule.updated_at = now
+
+    db.commit()
+    db.refresh(schedule)
+
+    return schedule
+
+
+@router.post(
+    "/schedule/{schedule_id}/deactivate",
+    response_model=ScheduleResponse,
+    status_code=status.HTTP_200_OK,
+)
+def deactivate_schedule(
+    schedule_id: str,
+    db: Session = Depends(get_db),
+):
+    schedules = lock_all_schedules(db)
+    schedule = require_schedule(schedule_id, schedules)
+
+    if schedule.is_active:
+        schedule.is_active = False
+        schedule.updated_at = datetime.now(timezone.utc)
+
+    db.commit()
+    db.refresh(schedule)
+
+    return schedule
