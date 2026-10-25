@@ -1,10 +1,11 @@
 #include <WiFi.h>
 #include <PubSubClient.h>
+#include <ArduinoJson.h>
 
 const char* WIFI_SSID = "VIVACOM_FiberNet_0396";
 const char* WIFI_PASSWORD = "0224617049";
 
-const char* MQTT_SERVER = "192.168.1.6";
+const char* MQTT_SERVER = "192.168.1.2";
 const int MQTT_PORT = 1883;
 
 const char* TOPIC_STATUS = "catfeeder/device/status";
@@ -15,7 +16,63 @@ const char* TOPIC_COMMAND_RESULT = "catfeeder/device/command-result";
 WiFiClient espClient;
 PubSubClient mqttClient(espClient);
 
+struct FeedingSlot {
+  char time[6];
+  int compartments;
+};
+
+const int MAX_SLOTS = 3;
+FeedingSlot scheduleSlots[MAX_SLOTS];
+int scheduleCount = 0;
+
 unsigned long lastPublish = 0;
+
+bool isValidTime(const char* value) {
+  if (value == nullptr || strlen(value) != 5 || value[2] != ':') {
+    return false;
+  }
+
+  for (int i = 0; i < 5; i++) {
+    if (i == 2) {
+      continue;
+    }
+    if (value[i] < '0' || value[i] > '9') {
+      return false;
+    }
+  }
+
+  int hour = (value[0] - '0') * 10 + (value[1] - '0');
+  int minute = (value[3] - '0') * 10 + (value[4] - '0');
+  return hour <= 23 && minute <= 59;
+}
+
+bool storeSchedule(JsonArray feedings) {
+  int count = feedings.size();
+  if (count < 1 || count > MAX_SLOTS) {
+    return false;
+  }
+
+  FeedingSlot nextSlots[MAX_SLOTS];
+
+  for (int i = 0; i < count; i++) {
+    const char* time = feedings[i]["time"] | "";
+    int compartments = feedings[i]["compartments"] | 0;
+
+    if (!isValidTime(time) || compartments < 1 || compartments > 3) {
+      return false;
+    }
+
+    strncpy(nextSlots[i].time, time, sizeof(nextSlots[i].time) - 1);
+    nextSlots[i].time[sizeof(nextSlots[i].time) - 1] = '\0';
+    nextSlots[i].compartments = compartments;
+  }
+
+  for (int i = 0; i < count; i++) {
+    scheduleSlots[i] = nextSlots[i];
+  }
+  scheduleCount = count;
+  return true;
+}
 
 void connectToWiFi() {
   Serial.println();
@@ -34,34 +91,77 @@ void connectToWiFi() {
   Serial.println(WiFi.localIP());
 }
 
+void publishResult(const char* commandId, const char* command, const char* result, const char* status) {
+  JsonDocument doc;
+  if (commandId[0] != '\0') {
+    doc["command_id"] = commandId;
+  }
+  if (command[0] != '\0') {
+    doc["command"] = command;
+  }
+  doc["result"] = result;
+  doc["status"] = status;
+  char buffer[256];
+  serializeJson(doc, buffer, sizeof(buffer));
+  mqttClient.publish(TOPIC_COMMAND_RESULT, buffer);
+}
+
+void publishScheduleResult(const char* commandId, const char* command, const char* result, const char* status) {
+  JsonDocument doc;
+
+  if (commandId[0] != '\0') {
+    doc["command_id"] = commandId;
+  }
+  doc["command"] = command;
+  doc["result"] = result;
+  doc["status"] = status;
+  doc["stored_count"] = scheduleCount;
+
+  JsonArray feedings = doc["feedings"].to<JsonArray>();
+  for (int i = 0; i < scheduleCount; i++) {
+    JsonObject slot = feedings.add<JsonObject>();
+    slot["time"] = scheduleSlots[i].time;
+    slot["compartments"] = scheduleSlots[i].compartments;
+  }
+
+  char buffer[512];
+  size_t written = serializeJson(doc, buffer, sizeof(buffer));
+  if (written == 0) {
+    Serial.println("Schedule result did not fit in the buffer");
+    return;
+  }
+
+  mqttClient.publish(TOPIC_COMMAND_RESULT, buffer);
+}
+
 void handleCommand(char* topic, byte* payload, unsigned int length) {
   Serial.print("Command received on topic: ");
   Serial.println(topic);
-
-  String message = "";
-
-  for (unsigned int i = 0; i < length; i++) {
-    message += (char)payload[i];
-  }
-
   Serial.print("Payload: ");
-  Serial.println(message);
-
-  if (message == "{\"command\":\"ping\"}") {
-    mqttClient.publish(
-      TOPIC_COMMAND_RESULT,
-      "{\"command\":\"ping\",\"result\":\"pong\",\"status\":\"success\"}"
-    );
-  } else if (message == "{\"command\":\"feed_test\"}") {
-    mqttClient.publish(
-      TOPIC_COMMAND_RESULT,
-      "{\"command\":\"feed_test\",\"result\":\"received\",\"status\":\"success\"}"
-    );
+  Serial.write(payload, length);
+  Serial.println();
+  JsonDocument doc;
+  if (deserializeJson(doc, payload, length)) {
+    publishResult("", "", "invalid_json", "error");
+    return;
+  }
+  const char* commandId = doc["command_id"] | "";
+  const char* command = doc["command"] | "";
+  if (strcmp(command, "ping") == 0) {
+    publishResult(commandId, command, "pong", "success");
+  } else if (strcmp(command, "feed_test") == 0) {
+    publishResult(commandId, command, "received", "success");
+  } else if (strcmp(command, "set_schedule") == 0) {
+    if (!doc["feedings"].is<JsonArray>() || !storeSchedule(doc["feedings"].as<JsonArray>())) {
+      publishScheduleResult(commandId, command, "invalid_schedule", "error");
+      return;
+    }
+    publishScheduleResult(commandId, command, "stored", "success");
+  } else if (strcmp(command, "clear_schedule") == 0) {
+    scheduleCount = 0;
+    publishScheduleResult(commandId, command, "cleared", "success");
   } else {
-    mqttClient.publish(
-      TOPIC_COMMAND_RESULT,
-      "{\"result\":\"unknown_command\",\"status\":\"error\"}"
-    );
+    publishResult(commandId, command, "unknown_command", "error");
   }
 }
 
@@ -100,6 +200,7 @@ void setup() {
 
   connectToWiFi();
 
+  mqttClient.setBufferSize(512);
   mqttClient.setServer(MQTT_SERVER, MQTT_PORT);
   mqttClient.setCallback(handleCommand);
 
@@ -123,6 +224,8 @@ void loop() {
     message += "\"event\":\"heartbeat\",";
     message += "\"uptime_ms\":";
     message += String(millis());
+    message += ",\"stored_count\":";
+    message += String(scheduleCount);
     message += "}";
 
     mqttClient.publish(TOPIC_TELEMETRY, message.c_str());
