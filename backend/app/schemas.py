@@ -62,3 +62,9 @@ class ScheduleResponse(BaseModel):
 class ScheduleSyncResponse(ScheduleResponse):
     device_status: str
     device_detail: str | None = None
+
+class ScheduleDeleteResponse(BaseModel):
+    id: str
+    was_active: bool
+    device_status: str | None = None
+    device_detail: str | None = None

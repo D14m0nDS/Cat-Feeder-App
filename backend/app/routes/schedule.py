@@ -8,7 +8,12 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
 from app.mqtt_client import publish_command_and_wait
-from app.schemas import ScheduleCreate, ScheduleResponse, ScheduleSyncResponse
+from app.schemas import (
+    ScheduleCreate,
+    ScheduleDeleteResponse,
+    ScheduleResponse,
+    ScheduleSyncResponse,
+)
 from app.models import ScheduleFeeding, Schedule
 
 
@@ -212,16 +217,34 @@ def update_schedule(
 
 @router.delete(
     "/schedule/{schedule_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=ScheduleDeleteResponse,
+    status_code=status.HTTP_200_OK,
 )
 def delete_schedule(
     schedule_id: str,
     db: Session = Depends(get_db),
 ):
     schedule = get_schedule_or_404(schedule_id, db)
+    deleted_id = schedule.id
+    was_active = schedule.is_active
 
     db.delete(schedule)
     db.commit()
+
+    device_status = None
+    device_detail = None
+    if was_active:
+        device_status, device_detail = send_schedule_command({
+            "command_id": str(uuid4()),
+            "command": "clear_schedule",
+        })
+
+    return ScheduleDeleteResponse(
+        id=deleted_id,
+        was_active=was_active,
+        device_status=device_status,
+        device_detail=device_detail,
+    )
 
 
 @router.post(
