@@ -33,3 +33,5 @@ services:
   
 volumes:
   postgres-data:
+    name: cat-feeder-system_postgres-data
+    external: true
