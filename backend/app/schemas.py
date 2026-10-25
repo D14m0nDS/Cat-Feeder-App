@@ -58,3 +58,7 @@ class ScheduleResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     feedings: list[ScheduleFeedingResponse]
+
+class ScheduleSyncResponse(ScheduleResponse):
+    device_status: str
+    device_detail: str | None = None

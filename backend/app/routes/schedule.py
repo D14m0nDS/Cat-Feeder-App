@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -6,7 +7,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
-from app.schemas import ScheduleCreate, ScheduleResponse
+from app.mqtt_client import publish_command_and_wait
+from app.schemas import ScheduleCreate, ScheduleResponse, ScheduleSyncResponse
 from app.models import ScheduleFeeding, Schedule
 
 
@@ -71,6 +73,42 @@ def require_schedule(schedule_id: str, schedules: list[Schedule]) -> Schedule:
         status_code=status.HTTP_404_NOT_FOUND,
         detail="No schedule found",
     )
+
+
+def interpret_device_outcome(outcome: dict) -> tuple[str, str | None]:
+    mqtt_meta = outcome.get("mqtt") or {}
+    if outcome.get("status") == "response_received":
+        body = outcome.get("response") or {}
+        detail = body.get("result")
+        if body.get("status") == "success":
+            return "accepted", detail
+        return "rejected", detail
+
+    if mqtt_meta.get("mqtt_result_code", 1) != 0:
+        return "publish_failed", None
+
+    return "timeout", None
+
+
+def send_schedule_command(payload: dict) -> tuple[str, str | None]:
+    try:
+        outcome = publish_command_and_wait(payload)
+    except Exception as error:
+        print(f"MQTT schedule sync failed: {error}")
+        return "publish_failed", None
+
+    return interpret_device_outcome(outcome)
+
+
+def sync_response(
+    schedule: Schedule,
+    device_status: str,
+    device_detail: str | None,
+) -> ScheduleSyncResponse:
+    data = ScheduleResponse.model_validate(schedule).model_dump()
+    data["device_status"] = device_status
+    data["device_detail"] = device_detail
+    return ScheduleSyncResponse(**data)
 
 @router.post(
     "/schedule",
@@ -188,7 +226,7 @@ def delete_schedule(
 
 @router.post(
     "/schedule/{schedule_id}/activate",
-    response_model=ScheduleResponse,
+    response_model=ScheduleSyncResponse,
     status_code=status.HTTP_200_OK,
 )
 def activate_schedule(
@@ -208,15 +246,25 @@ def activate_schedule(
         schedule.is_active = True
         schedule.updated_at = now
 
+    feedings = [
+        {"time": feeding.time, "compartments": feeding.compartments}
+        for feeding in schedule.feedings
+    ]
     db.commit()
     db.refresh(schedule)
 
-    return schedule
+    device_status, device_detail = send_schedule_command({
+        "command_id": str(uuid4()),
+        "command": "set_schedule",
+        "feedings": feedings,
+    })
+
+    return sync_response(schedule, device_status, device_detail)
 
 
 @router.post(
     "/schedule/{schedule_id}/deactivate",
-    response_model=ScheduleResponse,
+    response_model=ScheduleSyncResponse,
     status_code=status.HTTP_200_OK,
 )
 def deactivate_schedule(
@@ -233,4 +281,9 @@ def deactivate_schedule(
     db.commit()
     db.refresh(schedule)
 
-    return schedule
+    device_status, device_detail = send_schedule_command({
+        "command_id": str(uuid4()),
+        "command": "clear_schedule",
+    })
+
+    return sync_response(schedule, device_status, device_detail)
