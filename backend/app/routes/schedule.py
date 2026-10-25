@@ -195,7 +195,7 @@ def get_schedule_by_id(
 
 @router.put(
     "/schedule/{schedule_id}",
-    response_model=ScheduleResponse,
+    response_model=ScheduleSyncResponse,
     status_code=status.HTTP_200_OK,
 )
 def update_schedule(
@@ -208,11 +208,24 @@ def update_schedule(
     schedule.name = request.name
     schedule.updated_at = datetime.now(timezone.utc)
     schedule.feedings = build_feedings(request)
+    was_active = schedule.is_active
+    feedings = [
+        {"time": feeding.time, "compartments": feeding.compartments}
+        for feeding in schedule.feedings
+    ]
 
     commit_or_name_conflict(db)
     db.refresh(schedule)
 
-    return schedule
+    if not was_active:
+        return sync_response(schedule, "not_sent", None)
+
+    device_status, device_detail = send_schedule_command({
+        "command_id": str(uuid4()),
+        "command": "set_schedule",
+        "feedings": feedings,
+    })
+    return sync_response(schedule, device_status, device_detail)
 
 
 @router.delete(
