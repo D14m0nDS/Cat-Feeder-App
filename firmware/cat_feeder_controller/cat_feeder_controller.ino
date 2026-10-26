@@ -360,6 +360,37 @@ void handleCommand(char* topic, byte* payload, unsigned int length) {
     publishResult(commandId, command, "pong", "success");
   } else if (strcmp(command, "feed_test") == 0) {
     publishResult(commandId, command, "received", "success");
+  } else if (strcmp(command, "dispense_food") == 0) {
+    if (!doc["compartments"].is<int>()) {
+      publishResult(commandId, command, "invalid_feed", "error");
+      return;
+    }
+    int compartments = doc["compartments"].as<int>();
+    if (compartments < 1 || compartments > 3) {
+      publishResult(commandId, command, "invalid_feed", "error");
+      return;
+    }
+    Serial.print("Would dispense ");
+    Serial.print(compartments);
+    Serial.println(" compartments. Motor not moved.");
+    publishResult(commandId, command, "logged", "success");
+  } else if (strcmp(command, "pump_water") == 0) {
+    if (!doc["duration_ms"].is<int>()) {
+      publishResult(commandId, command, "invalid_water", "error");
+      return;
+    }
+    int durationMs = doc["duration_ms"].as<int>();
+    if (durationMs < 1000 || durationMs > 30000) {
+      publishResult(commandId, command, "invalid_water", "error");
+      return;
+    }
+    Serial.print("Would pump water for ");
+    Serial.print(durationMs);
+    Serial.println(" ms. Pump not moved.");
+    publishResult(commandId, command, "logged", "success");
+  } else if (strcmp(command, "stop_all") == 0) {
+    Serial.println("Would stop all actuators. Nothing moved.");
+    publishResult(commandId, command, "logged", "success");
   } else if (strcmp(command, "set_schedule") == 0) {
     if (!doc["feedings"].is<JsonArray>() || !storeSchedule(doc["feedings"].as<JsonArray>())) {
       publishScheduleResult(commandId, command, "invalid_schedule", "error");
