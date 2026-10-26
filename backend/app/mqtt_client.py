@@ -7,22 +7,108 @@ MQTT_PORT = 1883
 
 TOPIC_COMMANDS = "catfeeder/device/commands"
 TOPIC_COMMAND_RESULTS = "catfeeder/device/command-result"
+TOPIC_STATUS = "catfeeder/device/status"
 
 mqtt_client = mqtt.Client(
     mqtt.CallbackAPIVersion.VERSION2
 )
 
 pending_commands = {}
+sync_guard = threading.Lock()
+sync_state = {"running": False, "again": False}
+
+def request_schedule_sync():
+    start_worker = False
+
+    with sync_guard:
+        if sync_state["running"]:
+            sync_state["again"] = True
+        else:
+            sync_state["running"] = True
+            start_worker = True
+
+    if start_worker:
+        threading.Thread(target=run_schedule_sync, daemon=True).start()
+
+def run_schedule_sync():
+    try:
+        while True:
+            sync_active_schedule()
+
+            with sync_guard:
+                if not sync_state["again"]:
+                    sync_state["running"] = False
+                    return
+                sync_state["again"] = False
+    except Exception as error:
+        print(f"Schedule sync failed: {error}")
+        with sync_guard:
+            sync_state["running"] = False
+            sync_state["again"] = False
+
+def sync_active_schedule():
+    from uuid import uuid4
+
+    from sqlalchemy import select
+    from sqlalchemy.orm import selectinload
+
+    from app.db import SessionLocal
+    from app.models import Schedule
+
+    db = SessionLocal()
+    try:
+        active_schedules = list(db.scalars(
+            select(Schedule)
+            .where(Schedule.is_active.is_(True))
+            .options(selectinload(Schedule.feedings))
+        ))
+    finally:
+        db.close()
+
+    if len(active_schedules) > 1:
+        print("Schedule sync skipped: more than one active schedule")
+        return
+
+    if not active_schedules:
+        payload = {
+            "command_id": str(uuid4()),
+            "command": "clear_schedule",
+        }
+    else:
+        schedule = active_schedules[0]
+        payload = {
+            "command_id": str(uuid4()),
+            "command": "set_schedule",
+            "feedings": [
+                {
+                    "time": feeding.time,
+                    "compartments": feeding.compartments,
+                }
+                for feeding in schedule.feedings
+            ],
+        }
+
+    print(f"Syncing schedule because the device or backend connected: {payload['command']}")
+    outcome = publish_command_and_wait(payload)
+    print(f"Schedule sync finished with status {outcome['status']}")
 
 def on_connect(client, userdata, flags, reason_code, properties):
     print(f"MQTT connected. reason_code={reason_code}")
 
     client.subscribe(TOPIC_COMMAND_RESULTS)
-    print(f"Subscribed to {TOPIC_COMMAND_RESULTS}")
+    client.subscribe(TOPIC_STATUS)
+    print(f"Subscribed to {TOPIC_COMMAND_RESULTS} and {TOPIC_STATUS}")
+    request_schedule_sync()
 
 def on_message(client, userdata, message):
     try:
-        payload_text = message.payload.decode("utf-8")
+        payload_text = message.payload.decode("utf-8").strip()
+
+        if message.topic == TOPIC_STATUS and payload_text == "online":
+            print("ESP32 announced that it is online")
+            request_schedule_sync()
+            return
+
         payload = json.loads(payload_text)
 
         print(f"MQTT message received on {message.topic}: {payload}")
