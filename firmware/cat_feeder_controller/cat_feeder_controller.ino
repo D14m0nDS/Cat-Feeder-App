@@ -32,6 +32,7 @@ unsigned long lastPublish = 0;
 bool clockIsSet = false;
 int clockOffsetMinutes = 0;
 bool slotAnnounced[MAX_SLOTS] = {false};
+char slotFiredStamp[MAX_SLOTS][17] = {};
 
 void resetDryRun() {
   for (int i = 0; i < MAX_SLOTS; i++) {
@@ -118,31 +119,84 @@ void clearStoredSchedule() {
   scheduleStore.end();
 }
 
+void loadFiredStamps() {
+  scheduleStore.begin(SCHEDULE_NAMESPACE, true);
+  for (int i = 0; i < MAX_SLOTS; i++) {
+    String key = "fired" + String(i);
+    String value = scheduleStore.getString(key.c_str(), "");
+    strncpy(slotFiredStamp[i], value.c_str(), sizeof(slotFiredStamp[i]) - 1);
+    slotFiredStamp[i][sizeof(slotFiredStamp[i]) - 1] = '\0';
+  }
+  scheduleStore.end();
+}
+
+void rememberFiredStamp(int index, const char* stamp) {
+  strncpy(slotFiredStamp[index], stamp, sizeof(slotFiredStamp[index]) - 1);
+  slotFiredStamp[index][sizeof(slotFiredStamp[index]) - 1] = '\0';
+
+  scheduleStore.begin(SCHEDULE_NAMESPACE, false);
+  String key = "fired" + String(index);
+  scheduleStore.putString(key.c_str(), slotFiredStamp[index]);
+  scheduleStore.end();
+}
+
+bool formatLocalStamp(char* out, size_t size) {
+  if (!clockIsSet || size < 17) {
+    return false;
+  }
+
+  time_t localEpoch = time(nullptr) + (clockOffsetMinutes * 60L);
+  struct tm parts;
+  gmtime_r(&localEpoch, &parts);
+  snprintf(
+    out,
+    size,
+    "%04d-%02d-%02d %02d:%02d",
+    parts.tm_year + 1900,
+    parts.tm_mon + 1,
+    parts.tm_mday,
+    parts.tm_hour,
+    parts.tm_min
+  );
+  return true;
+}
+
 void checkScheduleDryRun() {
-  char localTime[9];
-  if (!clockIsSet || !formatLocalTime(localTime, sizeof(localTime))) {
+  char stamp[17];
+  if (!formatLocalStamp(stamp, sizeof(stamp))) {
     return;
   }
 
-  char currentMinute[6];
-  memcpy(currentMinute, localTime, 5);
-  currentMinute[5] = '\0';
+  const char* currentMinute = stamp + 11;
 
   for (int i = 0; i < scheduleCount; i++) {
-    if (strcmp(scheduleSlots[i].time, currentMinute) == 0) {
-      if (!slotAnnounced[i]) {
-        slotAnnounced[i] = true;
-        Serial.print("Would feed slot ");
-        Serial.print(i);
-        Serial.print(" at ");
-        Serial.print(scheduleSlots[i].time);
-        Serial.print(", compartments ");
-        Serial.print(scheduleSlots[i].compartments);
-        Serial.println(". Motor not moved.");
-      }
-    } else {
+    if (strcmp(scheduleSlots[i].time, currentMinute) != 0) {
       slotAnnounced[i] = false;
+      continue;
     }
+
+    if (slotAnnounced[i]) {
+      continue;
+    }
+
+    slotAnnounced[i] = true;
+    if (strcmp(slotFiredStamp[i], stamp) == 0) {
+      Serial.print("Slot ");
+      Serial.print(i);
+      Serial.print(" already logged for ");
+      Serial.print(stamp);
+      Serial.println(". Motor not moved.");
+      continue;
+    }
+
+    rememberFiredStamp(i, stamp);
+    Serial.print("Would feed slot ");
+    Serial.print(i);
+    Serial.print(" at ");
+    Serial.print(scheduleSlots[i].time);
+    Serial.print(", compartments ");
+    Serial.print(scheduleSlots[i].compartments);
+    Serial.println(". Motor not moved.");
   }
 }
 
@@ -368,6 +422,7 @@ void setup() {
   Serial.println("Cat Feeder ESP32 MQTT Command Test");
 
   loadSchedule();
+  loadFiredStamps();
   Serial.print("Loaded schedule slots: ");
   Serial.println(scheduleCount);
 
