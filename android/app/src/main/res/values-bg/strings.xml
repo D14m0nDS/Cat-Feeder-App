@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Cat Feeder</string>
+    <string name="schedule_list_title">Графици</string>
+    <string name="schedule_list_loading">Зареждане…</string>
+    <string name="schedule_list_empty">Няма записани графици.</string>
+    <string name="schedule_list_error">Няма връзка с API-то. %1$s</string>
+    <string name="schedule_none_active">Няма активен график.</string>
+    <string name="schedule_active_name">Активен: %1$s</string>
+    <string name="schedule_badge_active">Активен</string>
+    <string name="schedule_slot">%1$s · %2$d отделения</string>
+    <string name="settings">Настройки</string>
+    <string name="settings_language">Език</string>
+    <string name="back">Назад</string>
+</resources>

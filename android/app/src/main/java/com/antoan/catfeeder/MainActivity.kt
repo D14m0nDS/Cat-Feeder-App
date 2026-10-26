@@ -1,5 +1,6 @@
 package com.antoan.catfeeder
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -7,19 +8,65 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.antoan.catfeeder.ui.theme.CatFeederTheme
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            val start = if (AppLanguage.isChosen(this)) {
+                AppScreen.Schedules
+            } else {
+                AppScreen.ChooseLanguage
+            }
+            var screen by remember { mutableStateOf(start) }
+
             CatFeederTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    ScheduleListScreen(modifier = Modifier.padding(innerPadding))
+                    when (screen) {
+                        AppScreen.ChooseLanguage -> ChooseLanguageScreen(
+                            modifier = Modifier.padding(innerPadding),
+                            onChosen = { languageCode ->
+                                AppLanguage.save(this, languageCode)
+                                recreate()
+                            },
+                        )
+
+                        AppScreen.Schedules -> ScheduleListScreen(
+                            modifier = Modifier.padding(innerPadding),
+                            onOpenSettings = { screen = AppScreen.Settings },
+                        )
+
+                        AppScreen.Settings -> LanguageSettingsScreen(
+                            modifier = Modifier.padding(innerPadding),
+                            selectedCode = AppLanguage.currentCode(this),
+                            onBack = { screen = AppScreen.Schedules },
+                            onSelected = { languageCode ->
+                                if (languageCode != AppLanguage.currentCode(this)) {
+                                    AppLanguage.save(this, languageCode)
+                                    recreate()
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+private enum class AppScreen {
+    ChooseLanguage,
+    Schedules,
+    Settings,
 }

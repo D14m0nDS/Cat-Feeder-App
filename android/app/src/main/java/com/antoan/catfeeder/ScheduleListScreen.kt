@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,12 +13,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -44,6 +47,7 @@ sealed interface ScheduleListState {
 @Composable
 fun ScheduleListScreen(
     repository: ScheduleRepository = ScheduleRepository(),
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var state by remember { mutableStateOf<ScheduleListState>(ScheduleListState.Loading) }
@@ -62,12 +66,17 @@ fun ScheduleListScreen(
         onDispose { }
     }
 
-    ScheduleListContent(state = state, modifier = modifier)
+    ScheduleListContent(
+        state = state,
+        onOpenSettings = onOpenSettings,
+        modifier = modifier,
+    )
 }
 
 @Composable
 fun ScheduleListContent(
     state: ScheduleListState,
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -75,10 +84,19 @@ fun ScheduleListContent(
             .fillMaxSize()
             .padding(16.dp),
     ) {
-        Text(
-            text = stringResource(R.string.schedule_list_title),
-            style = MaterialTheme.typography.headlineMedium,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.schedule_list_title),
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            TextButton(onClick = onOpenSettings) {
+                Text(stringResource(R.string.settings))
+            }
+        }
 
         when (state) {
             ScheduleListState.Loading -> {
@@ -154,6 +172,7 @@ private fun ScheduleCard(schedule: ScheduleSummary) {
 private fun ScheduleListPreview() {
     CatFeederTheme {
         ScheduleListContent(
+            onOpenSettings = {},
             state = ScheduleListState.Ready(
                 schedules = listOf(
                     ScheduleSummary(
