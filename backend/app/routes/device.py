@@ -1,7 +1,7 @@
 from uuid import uuid4
 from fastapi import APIRouter
 
-from app.schemas import DeviceCommandResponse, FeedRequest, WaterRequest
+from app.schemas import DeviceCommandResponse, DeviceStatusResponse, FeedRequest, WaterRequest
 from app.mqtt_client import publish_command_and_wait
 
 router = APIRouter(
@@ -72,19 +72,36 @@ def stop_all() -> DeviceCommandResponse:
     })
 
 @router.get("/status")
-def get_status():
-    payload = {
-        "command_id": str(uuid4()),
-        "command": "get_status"
-    }
+def get_status() -> DeviceStatusResponse:
+    try:
+        outcome = publish_command_and_wait({
+            "command_id": str(uuid4()),
+            "command": "get_status",
+        })
+    except Exception as error:
+        print(f"MQTT status request failed: {error}")
+        return DeviceStatusResponse(device_status="publish_failed")
 
-    result = publish_command_and_wait(payload)
+    if outcome.get("status") == "response_received":
+        body = outcome.get("response") or {}
+        detail = body.get("result")
+        if body.get("status") == "success":
+            return DeviceStatusResponse(
+                device_status=detail or "ok",
+                device_detail=detail,
+                stored_count=body.get("stored_count"),
+                local_time=body.get("local_time"),
+            )
+        return DeviceStatusResponse(
+            device_status="rejected",
+            device_detail=detail,
+        )
 
-    return {
-        "status": "command_published",
-        "command": payload,
-        "mqtt": result
-    }
+    mqtt_meta = outcome.get("mqtt") or {}
+    if mqtt_meta.get("mqtt_result_code", 1) != 0:
+        return DeviceStatusResponse(device_status="publish_failed")
+
+    return DeviceStatusResponse(device_status="timeout")
 
 @router.post("/restart")
 def restart_device():

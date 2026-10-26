@@ -343,6 +343,26 @@ void publishTimeResult(const char* commandId, const char* result, const char* st
   mqttClient.publish(TOPIC_COMMAND_RESULT, buffer);
 }
 
+void publishStatusResult(const char* commandId) {
+  JsonDocument doc;
+  char localTime[9];
+
+  if (commandId[0] != '\0') {
+    doc["command_id"] = commandId;
+  }
+  doc["command"] = "get_status";
+  doc["result"] = "ok";
+  doc["status"] = "success";
+  doc["stored_count"] = scheduleCount;
+  if (formatLocalTime(localTime, sizeof(localTime))) {
+    doc["local_time"] = localTime;
+  }
+
+  char buffer[256];
+  serializeJson(doc, buffer, sizeof(buffer));
+  mqttClient.publish(TOPIC_COMMAND_RESULT, buffer);
+}
+
 void handleCommand(char* topic, byte* payload, unsigned int length) {
   Serial.print("Command received on topic: ");
   Serial.println(topic);
@@ -391,6 +411,14 @@ void handleCommand(char* topic, byte* payload, unsigned int length) {
   } else if (strcmp(command, "stop_all") == 0) {
     Serial.println("Would stop all actuators. Nothing moved.");
     publishResult(commandId, command, "logged", "success");
+  } else if (strcmp(command, "get_status") == 0) {
+    char localTime[9] = "";
+    formatLocalTime(localTime, sizeof(localTime));
+    Serial.print("Status stored_count ");
+    Serial.print(scheduleCount);
+    Serial.print(", local_time ");
+    Serial.println(localTime[0] == '\0' ? "unset" : localTime);
+    publishStatusResult(commandId);
   } else if (strcmp(command, "set_schedule") == 0) {
     if (!doc["feedings"].is<JsonArray>() || !storeSchedule(doc["feedings"].as<JsonArray>())) {
       publishScheduleResult(commandId, command, "invalid_schedule", "error");
