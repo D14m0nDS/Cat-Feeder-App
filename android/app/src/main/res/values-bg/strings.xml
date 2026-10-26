@@ -11,4 +11,12 @@
     <string name="settings">Настройки</string>
     <string name="settings_language">Език</string>
     <string name="back">Назад</string>
+    <string name="schedule_activate">Активирай</string>
+    <string name="schedule_deactivate">Спри</string>
+    <string name="schedule_stored">Хранилката записа графика.</string>
+    <string name="schedule_cleared">Хранилката изчисти графика.</string>
+    <string name="schedule_timeout">Записано е на сървъра, но хранилката не отговори.</string>
+    <string name="schedule_rejected">Хранилката отхвърли промяната.</string>
+    <string name="schedule_publish_failed">Командата не беше изпратена.</string>
+    <string name="schedule_action_error">Промяната не мина. %1$s</string>
 </resources>

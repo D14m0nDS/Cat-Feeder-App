@@ -1,6 +1,7 @@
 package com.antoan.catfeeder
 
 import org.json.JSONArray
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -21,6 +22,39 @@ class ScheduleRepository(
                 throw IllegalStateException("HTTP $code")
             }
             return parseSchedules(body)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    fun activate(scheduleId: String): ScheduleCommandResult {
+        return postCommand("/schedule/$scheduleId/activate")
+    }
+
+    fun deactivate(scheduleId: String): ScheduleCommandResult {
+        return postCommand("/schedule/$scheduleId/deactivate")
+    }
+
+    private fun postCommand(path: String): ScheduleCommandResult {
+        val connection = URL("$baseUrl$path").openConnection() as HttpURLConnection
+        connection.connectTimeout = 5000
+        connection.readTimeout = 15000
+        connection.requestMethod = "POST"
+        connection.doOutput = false
+
+        try {
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                throw IllegalStateException("HTTP $code")
+            }
+            val json = JSONObject(body)
+            val detail = json.optString("device_detail")
+            return ScheduleCommandResult(
+                deviceStatus = json.optString("device_status", "unknown"),
+                deviceDetail = detail.ifEmpty { null },
+            )
         } finally {
             connection.disconnect()
         }
@@ -50,6 +84,7 @@ fun parseSchedules(body: String): List<ScheduleSummary> {
             }
             add(
                 ScheduleSummary(
+                    id = item.getString("id"),
                     name = item.getString("name"),
                     isActive = item.getBoolean("is_active"),
                     feedings = feedings,

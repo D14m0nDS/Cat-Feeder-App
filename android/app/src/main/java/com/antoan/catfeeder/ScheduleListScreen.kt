@@ -17,11 +17,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -33,9 +35,15 @@ data class FeedingLine(
 )
 
 data class ScheduleSummary(
+    val id: String,
     val name: String,
     val isActive: Boolean,
     val feedings: List<FeedingLine>,
+)
+
+data class ScheduleCommandResult(
+    val deviceStatus: String,
+    val deviceDetail: String?,
 )
 
 sealed interface ScheduleListState {
@@ -51,8 +59,12 @@ fun ScheduleListScreen(
     modifier: Modifier = Modifier,
 ) {
     var state by remember { mutableStateOf<ScheduleListState>(ScheduleListState.Loading) }
+    var reloadToken by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
 
-    DisposableEffect(repository) {
+    DisposableEffect(repository, reloadToken) {
         val handler = Handler(Looper.getMainLooper())
         val thread = Thread {
             val next = try {
@@ -66,9 +78,44 @@ fun ScheduleListScreen(
         onDispose { }
     }
 
+    fun changeSchedule(block: () -> ScheduleCommandResult) {
+        if (busy) {
+            return
+        }
+        busy = true
+        notice = null
+        val handler = Handler(Looper.getMainLooper())
+        Thread {
+            val outcome = try {
+                Result.success(block())
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
+            handler.post {
+                busy = false
+                outcome.fold(
+                    onSuccess = { result ->
+                        notice = scheduleCommandMessage(context, result)
+                        reloadToken += 1
+                    },
+                    onFailure = { error ->
+                        notice = context.getString(
+                            R.string.schedule_action_error,
+                            error.message ?: "Request failed",
+                        )
+                    },
+                )
+            }
+        }.start()
+    }
+
     ScheduleListContent(
         state = state,
+        notice = notice,
+        busy = busy,
         onOpenSettings = onOpenSettings,
+        onActivate = { scheduleId -> changeSchedule { repository.activate(scheduleId) } },
+        onDeactivate = { scheduleId -> changeSchedule { repository.deactivate(scheduleId) } },
         modifier = modifier,
     )
 }
@@ -76,7 +123,11 @@ fun ScheduleListScreen(
 @Composable
 fun ScheduleListContent(
     state: ScheduleListState,
+    notice: String? = null,
+    busy: Boolean = false,
     onOpenSettings: () -> Unit = {},
+    onActivate: (String) -> Unit = {},
+    onDeactivate: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -96,6 +147,12 @@ fun ScheduleListContent(
             TextButton(onClick = onOpenSettings) {
                 Text(stringResource(R.string.settings))
             }
+        }
+        if (notice != null) {
+            Text(
+                text = notice,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
 
         when (state) {
@@ -130,8 +187,13 @@ fun ScheduleListContent(
                         modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
                     )
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(state.schedules, key = { it.name }) { schedule ->
-                            ScheduleCard(schedule)
+                        items(state.schedules, key = { it.id }) { schedule ->
+                            ScheduleCard(
+                                schedule = schedule,
+                                enabled = !busy,
+                                onActivate = { onActivate(schedule.id) },
+                                onDeactivate = { onDeactivate(schedule.id) },
+                            )
                         }
                     }
                 }
@@ -141,7 +203,12 @@ fun ScheduleListContent(
 }
 
 @Composable
-private fun ScheduleCard(schedule: ScheduleSummary) {
+private fun ScheduleCard(
+    schedule: ScheduleSummary,
+    enabled: Boolean,
+    onActivate: () -> Unit,
+    onDeactivate: () -> Unit,
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -163,7 +230,38 @@ private fun ScheduleCard(schedule: ScheduleSummary) {
                     )
                 )
             }
+            TextButton(
+                onClick = if (schedule.isActive) onDeactivate else onActivate,
+                enabled = enabled,
+            ) {
+                Text(
+                    text = stringResource(
+                        if (schedule.isActive) {
+                            R.string.schedule_deactivate
+                        } else {
+                            R.string.schedule_activate
+                        }
+                    )
+                )
+            }
         }
+    }
+}
+
+private fun scheduleCommandMessage(
+    context: android.content.Context,
+    result: ScheduleCommandResult,
+): String {
+    return when (result.deviceStatus) {
+        "accepted" -> when (result.deviceDetail) {
+            "stored" -> context.getString(R.string.schedule_stored)
+            "cleared" -> context.getString(R.string.schedule_cleared)
+            else -> context.getString(R.string.schedule_stored)
+        }
+        "timeout" -> context.getString(R.string.schedule_timeout)
+        "rejected" -> context.getString(R.string.schedule_rejected)
+        "publish_failed" -> context.getString(R.string.schedule_publish_failed)
+        else -> result.deviceStatus
     }
 }
 
@@ -176,11 +274,13 @@ private fun ScheduleListPreview() {
             state = ScheduleListState.Ready(
                 schedules = listOf(
                     ScheduleSummary(
+                        id = "morning",
                         name = "Пример сутрин",
                         isActive = true,
                         feedings = listOf(FeedingLine("08:00", 2)),
                     ),
                     ScheduleSummary(
+                        id = "evening",
                         name = "Пример вечер",
                         isActive = false,
                         feedings = listOf(FeedingLine("20:00", 1)),

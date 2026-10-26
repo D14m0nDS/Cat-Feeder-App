@@ -11,4 +11,12 @@
     <string name="settings">Settings</string>
     <string name="settings_language">Language</string>
     <string name="back">Back</string>
+    <string name="schedule_activate">Activate</string>
+    <string name="schedule_deactivate">Deactivate</string>
+    <string name="schedule_stored">The feeder stored this schedule.</string>
+    <string name="schedule_cleared">The feeder cleared its schedule.</string>
+    <string name="schedule_timeout">Saved on the server, but the feeder did not answer.</string>
+    <string name="schedule_rejected">The feeder rejected the change.</string>
+    <string name="schedule_publish_failed">The command could not be sent.</string>
+    <string name="schedule_action_error">The change failed. %1$s</string>
 </resources>
