@@ -15,6 +15,11 @@ class WaterRequest(BaseModel):
         description="How long the water pump should run, in milliseconds"
     )
 
+class DeviceCommandResponse(BaseModel):
+    command: str
+    device_status: str
+    device_detail: str | None = None
+
 class ScheduleFeedingCreate(BaseModel):
     time: str = Field(
         pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$"
