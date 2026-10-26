@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
                 AppScreen.ChooseLanguage
             }
             var screen by remember { mutableStateOf(start) }
+            var listNotice by remember { mutableStateOf<String?>(null) }
 
             CatFeederTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
@@ -45,6 +46,18 @@ class MainActivity : ComponentActivity() {
                         AppScreen.Schedules -> ScheduleListScreen(
                             modifier = Modifier.padding(innerPadding),
                             onOpenSettings = { screen = AppScreen.Settings },
+                            onCreateSchedule = { screen = AppScreen.CreateSchedule },
+                            initialNotice = listNotice,
+                            onNoticeShown = { listNotice = null },
+                        )
+
+                        AppScreen.CreateSchedule -> CreateScheduleScreen(
+                            modifier = Modifier.padding(innerPadding),
+                            onBack = { screen = AppScreen.Schedules },
+                            onCreated = { message ->
+                                listNotice = message
+                                screen = AppScreen.Schedules
+                            },
                         )
 
                         AppScreen.Settings -> LanguageSettingsScreen(
@@ -68,5 +81,6 @@ class MainActivity : ComponentActivity() {
 private enum class AppScreen {
     ChooseLanguage,
     Schedules,
+    CreateSchedule,
     Settings,
 }

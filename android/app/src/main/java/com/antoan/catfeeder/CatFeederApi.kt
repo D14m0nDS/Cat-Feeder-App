@@ -1,0 +1,73 @@
+package com.antoan.catfeeder
+
+import com.google.gson.annotations.SerializedName
+import okhttp3.OkHttpClient
+import retrofit2.Call
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.Path
+import java.util.concurrent.TimeUnit
+
+data class FeedingBody(
+    val time: String,
+    val compartments: Int,
+)
+
+data class ScheduleBody(
+    val name: String,
+    val feedings: List<FeedingBody>,
+)
+
+data class FeedingResponse(
+    val time: String,
+    val compartments: Int,
+)
+
+data class ScheduleResponse(
+    val id: String,
+    val name: String,
+    @SerializedName("is_active") val isActive: Boolean,
+    val feedings: List<FeedingResponse>,
+    @SerializedName("device_status") val deviceStatus: String? = null,
+    @SerializedName("device_detail") val deviceDetail: String? = null,
+)
+
+data class ScheduleDeleteResponse(
+    @SerializedName("was_active") val wasActive: Boolean,
+    @SerializedName("device_status") val deviceStatus: String? = null,
+    @SerializedName("device_detail") val deviceDetail: String? = null,
+)
+
+interface CatFeederApi {
+    @GET("schedule")
+    fun listSchedules(): Call<List<ScheduleResponse>>
+
+    @POST("schedule")
+    fun createSchedule(@Body body: ScheduleBody): Call<ScheduleResponse>
+
+    @DELETE("schedule/{id}")
+    fun deleteSchedule(@Path("id") id: String): Call<ScheduleDeleteResponse>
+
+    @POST("schedule/{id}/activate")
+    fun activateSchedule(@Path("id") id: String): Call<ScheduleResponse>
+
+    @POST("schedule/{id}/deactivate")
+    fun deactivateSchedule(@Path("id") id: String): Call<ScheduleResponse>
+}
+
+fun createCatFeederApi(baseUrl: String = ScheduleRepository.EMULATOR_API_BASE_URL): CatFeederApi {
+    val client = OkHttpClient.Builder()
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .build()
+    return Retrofit.Builder()
+        .baseUrl(baseUrl)
+        .client(client)
+        .addConverterFactory(GsonConverterFactory.create())
+        .build()
+        .create(CatFeederApi::class.java)
+}

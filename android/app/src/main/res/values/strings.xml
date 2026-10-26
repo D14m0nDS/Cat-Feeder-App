@@ -19,4 +19,19 @@
     <string name="schedule_rejected">The feeder rejected the change.</string>
     <string name="schedule_publish_failed">The command could not be sent.</string>
     <string name="schedule_action_error">The change failed. %1$s</string>
+    <string name="new_schedule">New schedule</string>
+    <string name="schedule_name">Name</string>
+    <string name="schedule_time">Time</string>
+    <string name="schedule_compartments_label">Compartments</string>
+    <string name="add_slot">Add feeding</string>
+    <string name="remove_slot">Remove</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="schedule_saved">Schedule saved. It is not active yet.</string>
+    <string name="schedule_deleted">Schedule deleted.</string>
+    <string name="schedule_delete_title">Delete schedule?</string>
+    <string name="schedule_delete_body">Delete %1$s? If it is active, the feeder clears it.</string>
+    <string name="schedule_name_required">Enter a name.</string>
+    <string name="schedule_invalid_time">Use a time like 08:00.</string>
 </resources>

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -56,13 +57,24 @@ sealed interface ScheduleListState {
 fun ScheduleListScreen(
     repository: ScheduleRepository = ScheduleRepository(),
     onOpenSettings: () -> Unit = {},
+    onCreateSchedule: () -> Unit = {},
+    initialNotice: String? = null,
+    onNoticeShown: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var state by remember { mutableStateOf<ScheduleListState>(ScheduleListState.Loading) }
     var reloadToken by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
-    var notice by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf(initialNotice) }
+    var pendingDelete by remember { mutableStateOf<ScheduleSummary?>(null) }
     val context = LocalContext.current
+
+    DisposableEffect(initialNotice) {
+        if (initialNotice != null) {
+            onNoticeShown()
+        }
+        onDispose { }
+    }
 
     DisposableEffect(repository, reloadToken) {
         val handler = Handler(Looper.getMainLooper())
@@ -114,10 +126,40 @@ fun ScheduleListScreen(
         notice = notice,
         busy = busy,
         onOpenSettings = onOpenSettings,
+        onCreateSchedule = onCreateSchedule,
         onActivate = { scheduleId -> changeSchedule { repository.activate(scheduleId) } },
         onDeactivate = { scheduleId -> changeSchedule { repository.deactivate(scheduleId) } },
+        onDelete = { schedule -> pendingDelete = schedule },
         modifier = modifier,
     )
+
+    val scheduleToDelete = pendingDelete
+    if (scheduleToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) pendingDelete = null },
+            title = { Text(stringResource(R.string.schedule_delete_title)) },
+            text = { Text(stringResource(R.string.schedule_delete_body, scheduleToDelete.name)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDelete = null
+                        changeSchedule { repository.deleteSchedule(scheduleToDelete.id) }
+                    },
+                    enabled = !busy,
+                ) {
+                    Text(stringResource(R.string.delete))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingDelete = null },
+                    enabled = !busy,
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -126,8 +168,10 @@ fun ScheduleListContent(
     notice: String? = null,
     busy: Boolean = false,
     onOpenSettings: () -> Unit = {},
+    onCreateSchedule: () -> Unit = {},
     onActivate: (String) -> Unit = {},
     onDeactivate: (String) -> Unit = {},
+    onDelete: (ScheduleSummary) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -147,6 +191,9 @@ fun ScheduleListContent(
             TextButton(onClick = onOpenSettings) {
                 Text(stringResource(R.string.settings))
             }
+        }
+        TextButton(onClick = onCreateSchedule, enabled = !busy) {
+            Text(stringResource(R.string.new_schedule))
         }
         if (notice != null) {
             Text(
@@ -193,6 +240,7 @@ fun ScheduleListContent(
                                 enabled = !busy,
                                 onActivate = { onActivate(schedule.id) },
                                 onDeactivate = { onDeactivate(schedule.id) },
+                                onDelete = { onDelete(schedule) },
                             )
                         }
                     }
@@ -208,6 +256,7 @@ private fun ScheduleCard(
     enabled: Boolean,
     onActivate: () -> Unit,
     onDeactivate: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -244,6 +293,9 @@ private fun ScheduleCard(
                     )
                 )
             }
+            TextButton(onClick = onDelete, enabled = enabled) {
+                Text(stringResource(R.string.delete))
+            }
         }
     }
 }
@@ -261,6 +313,7 @@ private fun scheduleCommandMessage(
         "timeout" -> context.getString(R.string.schedule_timeout)
         "rejected" -> context.getString(R.string.schedule_rejected)
         "publish_failed" -> context.getString(R.string.schedule_publish_failed)
+        "not_sent" -> context.getString(R.string.schedule_deleted)
         else -> result.deviceStatus
     }
 }

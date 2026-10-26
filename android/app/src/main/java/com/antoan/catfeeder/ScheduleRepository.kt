@@ -1,95 +1,65 @@
 package com.antoan.catfeeder
 
-import org.json.JSONArray
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
+import retrofit2.Response
 
 class ScheduleRepository(
-    private val baseUrl: String = EMULATOR_API_BASE_URL,
+    private val api: CatFeederApi = createCatFeederApi(),
 ) {
     fun fetchSchedules(): List<ScheduleSummary> {
-        val connection = URL("$baseUrl/schedule").openConnection() as HttpURLConnection
-        connection.connectTimeout = 5000
-        connection.readTimeout = 5000
-        connection.requestMethod = "GET"
-
-        try {
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) {
-                throw IllegalStateException("HTTP $code")
-            }
-            return parseSchedules(body)
-        } finally {
-            connection.disconnect()
+        return api.listSchedules().execute().bodyOrThrow().map { schedule ->
+            schedule.toSummary()
         }
+    }
+
+    fun createSchedule(name: String, feedings: List<FeedingLine>) {
+        api.createSchedule(
+            ScheduleBody(
+                name = name,
+                feedings = feedings.map { FeedingBody(it.time, it.compartments) },
+            )
+        ).execute().bodyOrThrow()
+    }
+
+    fun deleteSchedule(scheduleId: String): ScheduleCommandResult {
+        val body = api.deleteSchedule(scheduleId).execute().bodyOrThrow()
+        return ScheduleCommandResult(
+            deviceStatus = body.deviceStatus ?: "not_sent",
+            deviceDetail = body.deviceDetail,
+        )
     }
 
     fun activate(scheduleId: String): ScheduleCommandResult {
-        return postCommand("/schedule/$scheduleId/activate")
+        return api.activateSchedule(scheduleId).execute().bodyOrThrow().toCommandResult()
     }
 
     fun deactivate(scheduleId: String): ScheduleCommandResult {
-        return postCommand("/schedule/$scheduleId/deactivate")
-    }
-
-    private fun postCommand(path: String): ScheduleCommandResult {
-        val connection = URL("$baseUrl$path").openConnection() as HttpURLConnection
-        connection.connectTimeout = 5000
-        connection.readTimeout = 15000
-        connection.requestMethod = "POST"
-        connection.doOutput = false
-
-        try {
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) {
-                throw IllegalStateException("HTTP $code")
-            }
-            val json = JSONObject(body)
-            val detail = json.optString("device_detail")
-            return ScheduleCommandResult(
-                deviceStatus = json.optString("device_status", "unknown"),
-                deviceDetail = detail.ifEmpty { null },
-            )
-        } finally {
-            connection.disconnect()
-        }
+        return api.deactivateSchedule(scheduleId).execute().bodyOrThrow().toCommandResult()
     }
 
     companion object {
-        const val EMULATOR_API_BASE_URL = "http://10.0.2.2:8002"
+        const val EMULATOR_API_BASE_URL = "http://10.0.2.2:8002/"
     }
 }
 
-fun parseSchedules(body: String): List<ScheduleSummary> {
-    val array = JSONArray(body)
-    return buildList {
-        for (index in 0 until array.length()) {
-            val item = array.getJSONObject(index)
-            val feedingsJson = item.getJSONArray("feedings")
-            val feedings = buildList {
-                for (feedingIndex in 0 until feedingsJson.length()) {
-                    val feeding = feedingsJson.getJSONObject(feedingIndex)
-                    add(
-                        FeedingLine(
-                            time = feeding.getString("time"),
-                            compartments = feeding.getInt("compartments"),
-                        )
-                    )
-                }
-            }
-            add(
-                ScheduleSummary(
-                    id = item.getString("id"),
-                    name = item.getString("name"),
-                    isActive = item.getBoolean("is_active"),
-                    feedings = feedings,
-                )
-            )
-        }
+private fun ScheduleResponse.toSummary(): ScheduleSummary {
+    return ScheduleSummary(
+        id = id,
+        name = name,
+        isActive = isActive,
+        feedings = feedings.map { FeedingLine(it.time, it.compartments) },
+    )
+}
+
+private fun ScheduleResponse.toCommandResult(): ScheduleCommandResult {
+    return ScheduleCommandResult(
+        deviceStatus = deviceStatus ?: "unknown",
+        deviceDetail = deviceDetail,
+    )
+}
+
+private fun <T> Response<T>.bodyOrThrow(): T {
+    if (!isSuccessful) {
+        throw IllegalStateException("HTTP ${code()}")
     }
+    return body() ?: throw IllegalStateException("HTTP ${code()}")
 }

@@ -19,4 +19,19 @@
     <string name="schedule_rejected">Хранилката отхвърли промяната.</string>
     <string name="schedule_publish_failed">Командата не беше изпратена.</string>
     <string name="schedule_action_error">Промяната не мина. %1$s</string>
+    <string name="new_schedule">Нов график</string>
+    <string name="schedule_name">Име</string>
+    <string name="schedule_time">Час</string>
+    <string name="schedule_compartments_label">Отделения</string>
+    <string name="add_slot">Добави хранене</string>
+    <string name="remove_slot">Премахни</string>
+    <string name="save">Запази</string>
+    <string name="cancel">Отказ</string>
+    <string name="delete">Изтрий</string>
+    <string name="schedule_saved">Графикът е записан. Още не е активен.</string>
+    <string name="schedule_deleted">Графикът е изтрит.</string>
+    <string name="schedule_delete_title">Изтриване на графика?</string>
+    <string name="schedule_delete_body">Да се изтрие ли %1$s? Ако е активен, хранилката го изчиства.</string>
+    <string name="schedule_name_required">Въведи име.</string>
+    <string name="schedule_invalid_time">Ползвай час като 08:00.</string>
 </resources>
