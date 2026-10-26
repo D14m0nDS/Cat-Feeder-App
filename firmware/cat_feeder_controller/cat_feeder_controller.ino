@@ -2,6 +2,8 @@
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
 #include <Preferences.h>
+#include <time.h>
+#include <sys/time.h>
 
 const char* WIFI_SSID = "VIVACOM_FiberNet_0396";
 const char* WIFI_PASSWORD = "0224617049";
@@ -27,6 +29,37 @@ FeedingSlot scheduleSlots[MAX_SLOTS];
 int scheduleCount = 0;
 
 unsigned long lastPublish = 0;
+bool clockIsSet = false;
+int clockOffsetMinutes = 0;
+
+bool formatLocalTime(char* out, size_t size) {
+  if (!clockIsSet || size < 9) {
+    return false;
+  }
+
+  time_t localEpoch = time(nullptr) + (clockOffsetMinutes * 60L);
+  struct tm parts;
+  gmtime_r(&localEpoch, &parts);
+  snprintf(out, size, "%02d:%02d:%02d", parts.tm_hour, parts.tm_min, parts.tm_sec);
+  return true;
+}
+
+bool applyClock(long epoch, int offsetMinutes) {
+  if (epoch < 1700000000L || offsetMinutes < -720 || offsetMinutes > 840) {
+    return false;
+  }
+
+  struct timeval now;
+  now.tv_sec = epoch;
+  now.tv_usec = 0;
+  if (settimeofday(&now, nullptr) != 0) {
+    return false;
+  }
+
+  clockOffsetMinutes = offsetMinutes;
+  clockIsSet = true;
+  return true;
+}
 
 bool isValidTime(const char* value) {
   if (value == nullptr || strlen(value) != 5 || value[2] != ':') {
@@ -199,6 +232,26 @@ void publishScheduleResult(const char* commandId, const char* command, const cha
   mqttClient.publish(TOPIC_COMMAND_RESULT, buffer);
 }
 
+void publishTimeResult(const char* commandId, const char* result, const char* status) {
+  JsonDocument doc;
+  char localTime[9];
+
+  if (commandId[0] != '\0') {
+    doc["command_id"] = commandId;
+  }
+  doc["command"] = "sync_time";
+  doc["result"] = result;
+  doc["status"] = status;
+  if (formatLocalTime(localTime, sizeof(localTime))) {
+    doc["local_time"] = localTime;
+    doc["offset_minutes"] = clockOffsetMinutes;
+  }
+
+  char buffer[256];
+  serializeJson(doc, buffer, sizeof(buffer));
+  mqttClient.publish(TOPIC_COMMAND_RESULT, buffer);
+}
+
 void handleCommand(char* topic, byte* payload, unsigned int length) {
   Serial.print("Command received on topic: ");
   Serial.println(topic);
@@ -225,6 +278,20 @@ void handleCommand(char* topic, byte* payload, unsigned int length) {
   } else if (strcmp(command, "clear_schedule") == 0) {
     clearStoredSchedule();
     publishScheduleResult(commandId, command, "cleared", "success");
+  } else if (strcmp(command, "sync_time") == 0) {
+    if (!doc["epoch"].is<int>() || !doc["offset_minutes"].is<int>()) {
+      publishResult(commandId, command, "invalid_time", "error");
+      return;
+    }
+    if (!applyClock(doc["epoch"].as<long>(), doc["offset_minutes"].as<int>())) {
+      publishResult(commandId, command, "invalid_time", "error");
+      return;
+    }
+    char localTime[9];
+    formatLocalTime(localTime, sizeof(localTime));
+    Serial.print("Clock set to ");
+    Serial.println(localTime);
+    publishTimeResult(commandId, "set", "success");
   } else {
     publishResult(commandId, command, "unknown_command", "error");
   }
@@ -240,12 +307,12 @@ void connectToMQTT() {
     if (mqttClient.connect(clientId.c_str())) {
       Serial.println("connected!");
 
-      mqttClient.publish(TOPIC_STATUS, "online");
-      mqttClient.publish(TOPIC_TELEMETRY, "ESP32 connected to MQTT broker");
-
       mqttClient.subscribe(TOPIC_COMMANDS);
       Serial.print("Subscribed to: ");
       Serial.println(TOPIC_COMMANDS);
+
+      mqttClient.publish(TOPIC_STATUS, "online");
+      mqttClient.publish(TOPIC_TELEMETRY, "ESP32 connected to MQTT broker");
 
     } else {
       Serial.print("failed, rc=");
@@ -295,6 +362,12 @@ void loop() {
     message += String(millis());
     message += ",\"stored_count\":";
     message += String(scheduleCount);
+    char localTime[9];
+    if (formatLocalTime(localTime, sizeof(localTime))) {
+      message += ",\"local_time\":\"";
+      message += localTime;
+      message += "\"";
+    }
     message += "}";
 
     mqttClient.publish(TOPIC_TELEMETRY, message.c_str());

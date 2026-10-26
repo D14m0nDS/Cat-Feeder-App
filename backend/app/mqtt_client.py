@@ -1,6 +1,7 @@
 from paho.mqtt import client as mqtt
 import json
 import threading
+import time
 
 MQTT_HOST = "mqtt"
 MQTT_PORT = 1883
@@ -8,6 +9,7 @@ MQTT_PORT = 1883
 TOPIC_COMMANDS = "catfeeder/device/commands"
 TOPIC_COMMAND_RESULTS = "catfeeder/device/command-result"
 TOPIC_STATUS = "catfeeder/device/status"
+DEVICE_TIMEZONE = "Europe/Sofia"
 
 mqtt_client = mqtt.Client(
     mqtt.CallbackAPIVersion.VERSION2
@@ -17,7 +19,7 @@ pending_commands = {}
 sync_guard = threading.Lock()
 sync_state = {"running": False, "again": False}
 
-def request_schedule_sync():
+def request_schedule_sync(delay_seconds=0):
     start_worker = False
 
     with sync_guard:
@@ -28,11 +30,43 @@ def request_schedule_sync():
             start_worker = True
 
     if start_worker:
-        threading.Thread(target=run_schedule_sync, daemon=True).start()
+        threading.Thread(
+            target=run_schedule_sync,
+            args=(delay_seconds,),
+            daemon=True,
+        ).start()
 
-def run_schedule_sync():
+def sync_device_clock():
+    from datetime import datetime
+    from uuid import uuid4
+    from zoneinfo import ZoneInfo
+
+    try:
+        now = datetime.now(ZoneInfo(DEVICE_TIMEZONE))
+        offset = now.utcoffset()
+        if offset is None:
+            print("Clock sync skipped: timezone has no offset")
+            return
+
+        payload = {
+            "command_id": str(uuid4()),
+            "command": "sync_time",
+            "epoch": int(now.timestamp()),
+            "offset_minutes": int(offset.total_seconds() // 60),
+        }
+        print(f"Syncing clock to {now.isoformat()}")
+        outcome = publish_command_and_wait(payload)
+        print(f"Clock sync finished with status {outcome['status']}")
+    except Exception as error:
+        print(f"Clock sync failed: {error}")
+
+def run_schedule_sync(delay_seconds=0):
+    if delay_seconds:
+        time.sleep(delay_seconds)
+
     try:
         while True:
+            sync_device_clock()
             sync_active_schedule()
 
             with sync_guard:
@@ -106,7 +140,7 @@ def on_message(client, userdata, message):
 
         if message.topic == TOPIC_STATUS and payload_text == "online":
             print("ESP32 announced that it is online")
-            request_schedule_sync()
+            request_schedule_sync(delay_seconds=1)
             return
 
         payload = json.loads(payload_text)
