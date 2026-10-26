@@ -31,6 +31,13 @@ int scheduleCount = 0;
 unsigned long lastPublish = 0;
 bool clockIsSet = false;
 int clockOffsetMinutes = 0;
+bool slotAnnounced[MAX_SLOTS] = {false};
+
+void resetDryRun() {
+  for (int i = 0; i < MAX_SLOTS; i++) {
+    slotAnnounced[i] = false;
+  }
+}
 
 bool formatLocalTime(char* out, size_t size) {
   if (!clockIsSet || size < 9) {
@@ -100,13 +107,43 @@ void saveSchedule() {
   }
 
   scheduleStore.end();
+  resetDryRun();
 }
 
 void clearStoredSchedule() {
   scheduleCount = 0;
+  resetDryRun();
   scheduleStore.begin(SCHEDULE_NAMESPACE, false);
   scheduleStore.clear();
   scheduleStore.end();
+}
+
+void checkScheduleDryRun() {
+  char localTime[9];
+  if (!clockIsSet || !formatLocalTime(localTime, sizeof(localTime))) {
+    return;
+  }
+
+  char currentMinute[6];
+  memcpy(currentMinute, localTime, 5);
+  currentMinute[5] = '\0';
+
+  for (int i = 0; i < scheduleCount; i++) {
+    if (strcmp(scheduleSlots[i].time, currentMinute) == 0) {
+      if (!slotAnnounced[i]) {
+        slotAnnounced[i] = true;
+        Serial.print("Would feed slot ");
+        Serial.print(i);
+        Serial.print(" at ");
+        Serial.print(scheduleSlots[i].time);
+        Serial.print(", compartments ");
+        Serial.print(scheduleSlots[i].compartments);
+        Serial.println(". Motor not moved.");
+      }
+    } else {
+      slotAnnounced[i] = false;
+    }
+  }
 }
 
 void loadSchedule() {
@@ -349,6 +386,7 @@ void loop() {
   }
 
   mqttClient.loop();
+  checkScheduleDryRun();
 
   unsigned long now = millis();
 
