@@ -1,6 +1,7 @@
 #include <WiFi.h>
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
+#include <Preferences.h>
 
 const char* WIFI_SSID = "VIVACOM_FiberNet_0396";
 const char* WIFI_PASSWORD = "0224617049";
@@ -46,6 +47,69 @@ bool isValidTime(const char* value) {
   return hour <= 23 && minute <= 59;
 }
 
+Preferences scheduleStore;
+const char* SCHEDULE_NAMESPACE = "catfeeder";
+
+void saveSchedule() {
+  scheduleStore.begin(SCHEDULE_NAMESPACE, false);
+  scheduleStore.putInt("count", scheduleCount);
+
+  for (int i = 0; i < MAX_SLOTS; i++) {
+    String timeKey = "time" + String(i);
+    String compartmentKey = "comp" + String(i);
+    if (i < scheduleCount) {
+      scheduleStore.putString(timeKey.c_str(), scheduleSlots[i].time);
+      scheduleStore.putInt(compartmentKey.c_str(), scheduleSlots[i].compartments);
+    } else {
+      scheduleStore.remove(timeKey.c_str());
+      scheduleStore.remove(compartmentKey.c_str());
+    }
+  }
+
+  scheduleStore.end();
+}
+
+void clearStoredSchedule() {
+  scheduleCount = 0;
+  scheduleStore.begin(SCHEDULE_NAMESPACE, false);
+  scheduleStore.clear();
+  scheduleStore.end();
+}
+
+void loadSchedule() {
+  scheduleStore.begin(SCHEDULE_NAMESPACE, true);
+  int count = scheduleStore.getInt("count", 0);
+  FeedingSlot loaded[MAX_SLOTS];
+  bool valid = count >= 0 && count <= MAX_SLOTS;
+
+  for (int i = 0; valid && i < count; i++) {
+    String timeKey = "time" + String(i);
+    String compartmentKey = "comp" + String(i);
+    String time = scheduleStore.getString(timeKey.c_str(), "");
+    int compartments = scheduleStore.getInt(compartmentKey.c_str(), 0);
+
+    if (!isValidTime(time.c_str()) || compartments < 1 || compartments > 3) {
+      valid = false;
+      break;
+    }
+
+    strncpy(loaded[i].time, time.c_str(), sizeof(loaded[i].time) - 1);
+    loaded[i].time[sizeof(loaded[i].time) - 1] = '\0';
+    loaded[i].compartments = compartments;
+  }
+  scheduleStore.end();
+
+  if (!valid) {
+    clearStoredSchedule();
+    return;
+  }
+
+  for (int i = 0; i < count; i++) {
+    scheduleSlots[i] = loaded[i];
+  }
+  scheduleCount = count;
+}
+
 bool storeSchedule(JsonArray feedings) {
   int count = feedings.size();
   if (count < 1 || count > MAX_SLOTS) {
@@ -71,6 +135,7 @@ bool storeSchedule(JsonArray feedings) {
     scheduleSlots[i] = nextSlots[i];
   }
   scheduleCount = count;
+  saveSchedule();
   return true;
 }
 
@@ -158,7 +223,7 @@ void handleCommand(char* topic, byte* payload, unsigned int length) {
     }
     publishScheduleResult(commandId, command, "stored", "success");
   } else if (strcmp(command, "clear_schedule") == 0) {
-    scheduleCount = 0;
+    clearStoredSchedule();
     publishScheduleResult(commandId, command, "cleared", "success");
   } else {
     publishResult(commandId, command, "unknown_command", "error");
@@ -197,6 +262,10 @@ void setup() {
   delay(1000);
 
   Serial.println("Cat Feeder ESP32 MQTT Command Test");
+
+  loadSchedule();
+  Serial.print("Loaded schedule slots: ");
+  Serial.println(scheduleCount);
 
   connectToWiFi();
 
