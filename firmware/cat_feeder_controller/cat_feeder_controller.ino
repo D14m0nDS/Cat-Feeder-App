@@ -69,6 +69,70 @@ bool applyClock(long epoch, int offsetMinutes) {
   return true;
 }
 
+Preferences clockStore;
+const char* CLOCK_NAMESPACE = "catclock";
+char lastSavedMinute[6] = "";
+
+void saveClock() {
+  if (!clockIsSet) {
+    return;
+  }
+
+  time_t epoch = time(nullptr);
+  if (epoch < 1700000000L) {
+    return;
+  }
+
+  clockStore.begin(CLOCK_NAMESPACE, false);
+  clockStore.putUInt("epoch", (uint32_t)epoch);
+  clockStore.putInt("offset", clockOffsetMinutes);
+  clockStore.end();
+}
+
+void markSavedMinute() {
+  char localTime[9];
+  if (!formatLocalTime(localTime, sizeof(localTime))) {
+    lastSavedMinute[0] = '\0';
+    return;
+  }
+
+  memcpy(lastSavedMinute, localTime, 5);
+  lastSavedMinute[5] = '\0';
+}
+
+void rememberClockMinute() {
+  char localTime[9];
+  if (!formatLocalTime(localTime, sizeof(localTime))) {
+    return;
+  }
+
+  if (strncmp(lastSavedMinute, localTime, 5) == 0) {
+    return;
+  }
+
+  memcpy(lastSavedMinute, localTime, 5);
+  lastSavedMinute[5] = '\0';
+  saveClock();
+}
+
+void restoreClock() {
+  clockStore.begin(CLOCK_NAMESPACE, true);
+  uint32_t epoch = clockStore.getUInt("epoch", 0);
+  int offsetMinutes = clockStore.getInt("offset", 0);
+  clockStore.end();
+
+  if (!applyClock((long)epoch, offsetMinutes)) {
+    return;
+  }
+
+  char localTime[9];
+  formatLocalTime(localTime, sizeof(localTime));
+  markSavedMinute();
+  Serial.print("Clock restored to ");
+  Serial.print(localTime);
+  Serial.println(". Time spent off is not included.");
+}
+
 bool isValidTime(const char* value) {
   if (value == nullptr || strlen(value) != 5 || value[2] != ':') {
     return false;
@@ -439,6 +503,8 @@ void handleCommand(char* topic, byte* payload, unsigned int length) {
     }
     char localTime[9];
     formatLocalTime(localTime, sizeof(localTime));
+    saveClock();
+    markSavedMinute();
     Serial.print("Clock set to ");
     Serial.println(localTime);
     publishTimeResult(commandId, "set", "success");
@@ -482,6 +548,7 @@ void setup() {
 
   loadSchedule();
   loadFiredStamps();
+  restoreClock();
   Serial.print("Loaded schedule slots: ");
   Serial.println(scheduleCount);
 
@@ -501,6 +568,7 @@ void loop() {
 
   mqttClient.loop();
   checkScheduleDryRun();
+  rememberClockMinute();
 
   unsigned long now = millis();
 
