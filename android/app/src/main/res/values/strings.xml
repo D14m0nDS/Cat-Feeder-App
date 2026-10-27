@@ -43,4 +43,11 @@
     <string name="water_action">Water · 3 s</string>
     <string name="stop_action">Stop</string>
     <string name="device_logged">The feeder logged the command. Nothing moved.</string>
+    <string name="feeder_status_loading">Checking the feeder…</string>
+    <string name="feeder_status_line">Feeder time %1$s. Stored slots: %2$d.</string>
+    <string name="feeder_status_no_clock">The feeder answered. Stored slots: %1$d. The clock is not set.</string>
+    <string name="feeder_status_timeout">The feeder did not answer.</string>
+    <string name="feeder_status_rejected">The feeder rejected the status request.</string>
+    <string name="feeder_status_unknown">Feeder status: %1$s.</string>
+    <string name="feeder_status_refresh">Refresh status</string>
 </resources>

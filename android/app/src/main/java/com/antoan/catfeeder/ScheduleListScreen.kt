@@ -1,5 +1,6 @@
 package com.antoan.catfeeder
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +56,12 @@ sealed interface ScheduleListState {
     data class Failed(val message: String) : ScheduleListState
 }
 
+sealed interface FeederStatusState {
+    data object Loading : FeederStatusState
+    data class Ready(val body: DeviceStatusBody) : FeederStatusState
+    data class Failed(val message: String) : FeederStatusState
+}
+
 @Composable
 fun ScheduleListScreen(
     repository: ScheduleRepository = ScheduleRepository(),
@@ -70,6 +77,8 @@ fun ScheduleListScreen(
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf(initialNotice) }
     var pendingDelete by remember { mutableStateOf<ScheduleSummary?>(null) }
+    var feederStatus by remember { mutableStateOf<FeederStatusState>(FeederStatusState.Loading) }
+    var statusToken by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
 
     DisposableEffect(initialNotice) {
@@ -88,6 +97,20 @@ fun ScheduleListScreen(
                 ScheduleListState.Failed(error.message ?: "Request failed")
             }
             handler.post { state = next }
+        }
+        thread.start()
+        onDispose { }
+    }
+
+    DisposableEffect(repository, reloadToken, statusToken) {
+        val handler = Handler(Looper.getMainLooper())
+        val thread = Thread {
+            val next = try {
+                FeederStatusState.Ready(repository.fetchDeviceStatus())
+            } catch (error: Exception) {
+                FeederStatusState.Failed(error.message ?: "Request failed")
+            }
+            handler.post { feederStatus = next }
         }
         thread.start()
         onDispose { }
@@ -141,6 +164,11 @@ fun ScheduleListScreen(
         },
         onWater = { changeSchedule(reload = false) { repository.water() } },
         onStop = { changeSchedule(reload = false) { repository.stop() } },
+        feederStatus = feederStatus,
+        onRefreshStatus = {
+            feederStatus = FeederStatusState.Loading
+            statusToken += 1
+        },
         modifier = modifier,
     )
 
@@ -187,6 +215,8 @@ fun ScheduleListContent(
     onFeed: (Int) -> Unit = {},
     onWater: () -> Unit = {},
     onStop: () -> Unit = {},
+    feederStatus: FeederStatusState = FeederStatusState.Loading,
+    onRefreshStatus: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -209,6 +239,10 @@ fun ScheduleListContent(
         }
         TextButton(onClick = onCreateSchedule, enabled = !busy) {
             Text(stringResource(R.string.new_schedule))
+        }
+        FeederStatusLine(feederStatus)
+        TextButton(onClick = onRefreshStatus, enabled = !busy) {
+            Text(stringResource(R.string.feeder_status_refresh))
         }
         ManualControls(
             enabled = !busy,
@@ -270,6 +304,17 @@ fun ScheduleListContent(
             }
         }
     }
+}
+
+@Composable
+private fun FeederStatusLine(status: FeederStatusState) {
+    val context = LocalContext.current
+    val text = when (status) {
+        FeederStatusState.Loading -> stringResource(R.string.feeder_status_loading)
+        is FeederStatusState.Failed -> stringResource(R.string.schedule_list_error, status.message)
+        is FeederStatusState.Ready -> feederStatusText(context, status.body)
+    }
+    Text(text = text, modifier = Modifier.padding(top = 8.dp))
 }
 
 @Composable
@@ -402,6 +447,25 @@ fun scheduleCommandMessage(
             if (edited) R.string.schedule_edit_inactive else R.string.schedule_deleted
         )
         else -> result.deviceStatus
+    }
+}
+
+private fun feederStatusText(context: Context, body: DeviceStatusBody): String {
+    val count = body.storedCount
+    val time = body.localTime
+    return when (body.deviceStatus) {
+        "ok" -> when {
+            count != null && !time.isNullOrBlank() ->
+                context.getString(R.string.feeder_status_line, time, count)
+            count != null ->
+                context.getString(R.string.feeder_status_no_clock, count)
+            else ->
+                context.getString(R.string.feeder_status_unknown, body.deviceStatus)
+        }
+        "timeout" -> context.getString(R.string.feeder_status_timeout)
+        "rejected" -> context.getString(R.string.feeder_status_rejected)
+        "publish_failed" -> context.getString(R.string.schedule_publish_failed)
+        else -> context.getString(R.string.feeder_status_unknown, body.deviceStatus)
     }
 }
 

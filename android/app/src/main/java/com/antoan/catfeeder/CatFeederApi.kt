@@ -51,6 +51,13 @@ data class DeviceCommandResponse(
     @SerializedName("device_detail") val deviceDetail: String? = null,
 )
 
+data class DeviceStatusBody(
+    @SerializedName("device_status") val deviceStatus: String,
+    @SerializedName("device_detail") val deviceDetail: String? = null,
+    @SerializedName("stored_count") val storedCount: Int? = null,
+    @SerializedName("local_time") val localTime: String? = null,
+)
+
 data class ScheduleDeleteResponse(
     @SerializedName("was_active") val wasActive: Boolean,
     @SerializedName("device_status") val deviceStatus: String? = null,
@@ -87,6 +94,9 @@ interface CatFeederApi {
 
     @POST("device/stop")
     fun stop(): Call<DeviceCommandResponse>
+
+    @GET("device/status")
+    fun deviceStatus(): Call<DeviceStatusBody>
 }
 
 fun createCatFeederApi(baseUrl: String = ScheduleRepository.EMULATOR_API_BASE_URL): CatFeederApi {

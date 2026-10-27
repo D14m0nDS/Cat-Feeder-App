@@ -43,4 +43,11 @@
     <string name="water_action">Вода · 3 с</string>
     <string name="stop_action">Стоп</string>
     <string name="device_logged">Хранилката записа командата. Нищо не помръдна.</string>
+    <string name="feeder_status_loading">Проверка на хранилката…</string>
+    <string name="feeder_status_line">Час на хранилката %1$s. Записани слотове: %2$d.</string>
+    <string name="feeder_status_no_clock">Хранилката отговори. Записани слотове: %1$d. Часовникът не е настроен.</string>
+    <string name="feeder_status_timeout">Хранилката не отговори.</string>
+    <string name="feeder_status_rejected">Хранилката отхвърли заявката за състояние.</string>
+    <string name="feeder_status_unknown">Състояние: %1$s.</string>
+    <string name="feeder_status_refresh">Обнови състоянието</string>
 </resources>

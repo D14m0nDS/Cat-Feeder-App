@@ -55,6 +55,10 @@ class ScheduleRepository(
         return api.stop().execute().bodyOrThrow().toCommandResult()
     }
 
+    fun fetchDeviceStatus(): DeviceStatusBody {
+        return api.deviceStatus().execute().bodyOrThrow()
+    }
+
     companion object {
         const val EMULATOR_API_BASE_URL = "http://10.0.2.2:8002/"
         const val WATER_DURATION_MS = 3000
