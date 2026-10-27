@@ -34,6 +34,7 @@
     <string name="schedule_delete_body">Delete %1$s? If it is active, the feeder clears it.</string>
     <string name="schedule_name_required">Enter a name.</string>
     <string name="schedule_invalid_time">Use a time like 08:00.</string>
+    <string name="schedule_duplicate_time">Each feeding needs a different time.</string>
     <string name="edit_schedule">Edit schedule</string>
     <string name="edit">Edit</string>
     <string name="schedule_edit_inactive">Schedule saved. The feeder was not changed.</string>

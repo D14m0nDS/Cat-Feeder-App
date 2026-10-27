@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, model_validator
 from datetime import datetime
 
 class FeedRequest(BaseModel):
@@ -46,7 +46,14 @@ class ScheduleCreate(BaseModel):
     feedings: list[ScheduleFeedingCreate] = Field(
         min_length=1,
         max_length=3
-    )   
+    )
+
+    @model_validator(mode="after")
+    def feeding_times_are_unique(self):
+        times = [feeding.time for feeding in self.feedings]
+        if len(times) != len(set(times)):
+            raise ValueError("Each feeding needs a different time")
+        return self 
 
 class ScheduleFeedingResponse(BaseModel):
     model_config = ConfigDict(

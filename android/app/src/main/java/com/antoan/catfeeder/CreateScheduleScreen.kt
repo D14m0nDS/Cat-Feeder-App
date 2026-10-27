@@ -106,6 +106,8 @@ fun CreateScheduleScreen(
                     trimmedName.isEmpty() -> context.getString(R.string.schedule_name_required)
                     slots.any { !timePattern.matches(it.time) } ->
                         context.getString(R.string.schedule_invalid_time)
+                    slots.map { it.time }.distinct().size != slots.size ->
+                        context.getString(R.string.schedule_duplicate_time)
                     else -> null
                 }
                 if (validationError != null) {
