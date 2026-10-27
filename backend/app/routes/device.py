@@ -102,18 +102,3 @@ def get_status() -> DeviceStatusResponse:
         return DeviceStatusResponse(device_status="publish_failed")
 
     return DeviceStatusResponse(device_status="timeout")
-
-@router.post("/restart")
-def restart_device():
-    payload = {
-        "command_id": str(uuid4()),
-        "command": "restart_device"
-    }
-
-    result = publish_command_and_wait(payload)
-
-    return {
-        "status": "command_published",
-        "command": payload,
-        "mqtt": result
-    }
