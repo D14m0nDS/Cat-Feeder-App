@@ -1,13 +1,21 @@
 from uuid import uuid4
 from datetime import datetime, timezone
 
-from sqlalchemy import String, Integer, DateTime, Boolean, ForeignKey
+from sqlalchemy import String, Integer, DateTime, Boolean, ForeignKey, Index, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 
 class Schedule(Base):
     __tablename__ = "schedules"
+    __table_args__ = (
+        Index(
+            "uq_schedules_one_active",
+            "is_active",
+            unique=True,
+            postgresql_where=text("is_active"),
+        ),
+    )
 
     id: Mapped[str] = mapped_column(
         String(36),

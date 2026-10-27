@@ -279,6 +279,7 @@ def activate_schedule(
             other.updated_at = now
 
     if not schedule.is_active:
+        db.flush()
         schedule.is_active = True
         schedule.updated_at = now
 
@@ -286,7 +287,16 @@ def activate_schedule(
         {"time": feeding.time, "compartments": feeding.compartments}
         for feeding in schedule.feedings
     ]
-    db.commit()
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Another schedule is already active",
+        )
+
     db.refresh(schedule)
 
     device_status, device_detail = send_schedule_command({
