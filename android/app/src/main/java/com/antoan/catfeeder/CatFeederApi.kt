@@ -9,6 +9,7 @@ import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import java.util.concurrent.TimeUnit
 
@@ -48,6 +49,12 @@ interface CatFeederApi {
 
     @POST("schedule")
     fun createSchedule(@Body body: ScheduleBody): Call<ScheduleResponse>
+
+    @PUT("schedule/{id}")
+    fun updateSchedule(
+        @Path("id") id: String,
+        @Body body: ScheduleBody,
+    ): Call<ScheduleResponse>
 
     @DELETE("schedule/{id}")
     fun deleteSchedule(@Path("id") id: String): Call<ScheduleDeleteResponse>

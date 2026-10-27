@@ -1,5 +1,6 @@
 package com.antoan.catfeeder
 
+import org.json.JSONObject
 import retrofit2.Response
 
 class ScheduleRepository(
@@ -12,12 +13,18 @@ class ScheduleRepository(
     }
 
     fun createSchedule(name: String, feedings: List<FeedingLine>) {
-        api.createSchedule(
-            ScheduleBody(
-                name = name,
-                feedings = feedings.map { FeedingBody(it.time, it.compartments) },
-            )
-        ).execute().bodyOrThrow()
+        api.createSchedule(scheduleBody(name, feedings)).execute().bodyOrThrow()
+    }
+
+    fun updateSchedule(
+        scheduleId: String,
+        name: String,
+        feedings: List<FeedingLine>,
+    ): ScheduleCommandResult {
+        return api.updateSchedule(scheduleId, scheduleBody(name, feedings))
+            .execute()
+            .bodyOrThrow()
+            .toCommandResult()
     }
 
     fun deleteSchedule(scheduleId: String): ScheduleCommandResult {
@@ -41,6 +48,13 @@ class ScheduleRepository(
     }
 }
 
+private fun scheduleBody(name: String, feedings: List<FeedingLine>): ScheduleBody {
+    return ScheduleBody(
+        name = name,
+        feedings = feedings.map { FeedingBody(it.time, it.compartments) },
+    )
+}
+
 private fun ScheduleResponse.toSummary(): ScheduleSummary {
     return ScheduleSummary(
         id = id,
@@ -59,7 +73,18 @@ private fun ScheduleResponse.toCommandResult(): ScheduleCommandResult {
 
 private fun <T> Response<T>.bodyOrThrow(): T {
     if (!isSuccessful) {
-        throw IllegalStateException("HTTP ${code()}")
+        val raw = errorBody()?.string().orEmpty()
+        val detail = try {
+            JSONObject(raw).opt("detail")?.toString().orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+        val message = if (detail.isNotBlank() && !detail.startsWith("[")) {
+            detail
+        } else {
+            "HTTP ${code()}"
+        }
+        throw IllegalStateException(message)
     }
     return body() ?: throw IllegalStateException("HTTP ${code()}")
 }

@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
             }
             var screen by remember { mutableStateOf(start) }
             var listNotice by remember { mutableStateOf<String?>(null) }
+            var scheduleToEdit by remember { mutableStateOf<ScheduleSummary?>(null) }
 
             CatFeederTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
@@ -47,8 +48,22 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.padding(innerPadding),
                             onOpenSettings = { screen = AppScreen.Settings },
                             onCreateSchedule = { screen = AppScreen.CreateSchedule },
+                            onEditSchedule = { schedule ->
+                                scheduleToEdit = schedule
+                                screen = AppScreen.EditSchedule
+                            },
                             initialNotice = listNotice,
                             onNoticeShown = { listNotice = null },
+                        )
+
+                        AppScreen.EditSchedule -> CreateScheduleScreen(
+                            modifier = Modifier.padding(innerPadding),
+                            existing = scheduleToEdit,
+                            onBack = { screen = AppScreen.Schedules },
+                            onCreated = { message ->
+                                listNotice = message
+                                screen = AppScreen.Schedules
+                            },
                         )
 
                         AppScreen.CreateSchedule -> CreateScheduleScreen(
@@ -82,5 +97,6 @@ private enum class AppScreen {
     ChooseLanguage,
     Schedules,
     CreateSchedule,
+    EditSchedule,
     Settings,
 }

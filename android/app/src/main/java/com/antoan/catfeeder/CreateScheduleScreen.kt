@@ -36,12 +36,18 @@ data class SlotDraft(
 @Composable
 fun CreateScheduleScreen(
     repository: ScheduleRepository = ScheduleRepository(),
+    existing: ScheduleSummary? = null,
     onBack: () -> Unit,
     onCreated: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var name by remember { mutableStateOf("") }
-    var slots by remember { mutableStateOf(listOf(SlotDraft("08:00", 1))) }
+    var name by remember(existing?.id) { mutableStateOf(existing?.name ?: "") }
+    var slots by remember(existing?.id) {
+        mutableStateOf(
+            existing?.feedings?.map { SlotDraft(it.time, it.compartments) }
+                ?: listOf(SlotDraft("08:00", 1))
+        )
+    }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -57,7 +63,9 @@ fun CreateScheduleScreen(
             Text(stringResource(R.string.back))
         }
         Text(
-            text = stringResource(R.string.new_schedule),
+            text = stringResource(
+                if (existing == null) R.string.new_schedule else R.string.edit_schedule
+            ),
             style = MaterialTheme.typography.headlineMedium,
         )
         OutlinedTextField(
@@ -109,22 +117,29 @@ fun CreateScheduleScreen(
                 val handler = Handler(Looper.getMainLooper())
                 val feedings = slots.map { FeedingLine(it.time, it.compartments) }
                 Thread {
-                    val failure = try {
-                        repository.createSchedule(trimmedName, feedings)
-                        null
+                    val outcome = try {
+                        val edited = existing
+                        if (edited == null) {
+                            repository.createSchedule(trimmedName, feedings)
+                            Result.success(context.getString(R.string.schedule_saved))
+                        } else {
+                            val result = repository.updateSchedule(edited.id, trimmedName, feedings)
+                            Result.success(scheduleCommandMessage(context, result, edited = true))
+                        }
                     } catch (caught: Exception) {
-                        caught
+                        Result.failure(caught)
                     }
                     handler.post {
                         busy = false
-                        if (failure == null) {
-                            onCreated(context.getString(R.string.schedule_saved))
-                        } else {
-                            error = context.getString(
-                                R.string.schedule_action_error,
-                                failure.message ?: "Request failed",
-                            )
-                        }
+                        outcome.fold(
+                            onSuccess = onCreated,
+                            onFailure = { failure ->
+                                error = context.getString(
+                                    R.string.schedule_action_error,
+                                    failure.message ?: "Request failed",
+                                )
+                            },
+                        )
                     }
                 }.start()
             },

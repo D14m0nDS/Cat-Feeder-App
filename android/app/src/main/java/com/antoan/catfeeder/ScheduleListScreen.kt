@@ -58,6 +58,7 @@ fun ScheduleListScreen(
     repository: ScheduleRepository = ScheduleRepository(),
     onOpenSettings: () -> Unit = {},
     onCreateSchedule: () -> Unit = {},
+    onEditSchedule: (ScheduleSummary) -> Unit = {},
     initialNotice: String? = null,
     onNoticeShown: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -127,6 +128,7 @@ fun ScheduleListScreen(
         busy = busy,
         onOpenSettings = onOpenSettings,
         onCreateSchedule = onCreateSchedule,
+        onEditSchedule = onEditSchedule,
         onActivate = { scheduleId -> changeSchedule { repository.activate(scheduleId) } },
         onDeactivate = { scheduleId -> changeSchedule { repository.deactivate(scheduleId) } },
         onDelete = { schedule -> pendingDelete = schedule },
@@ -169,6 +171,7 @@ fun ScheduleListContent(
     busy: Boolean = false,
     onOpenSettings: () -> Unit = {},
     onCreateSchedule: () -> Unit = {},
+    onEditSchedule: (ScheduleSummary) -> Unit = {},
     onActivate: (String) -> Unit = {},
     onDeactivate: (String) -> Unit = {},
     onDelete: (ScheduleSummary) -> Unit = {},
@@ -240,6 +243,7 @@ fun ScheduleListContent(
                                 enabled = !busy,
                                 onActivate = { onActivate(schedule.id) },
                                 onDeactivate = { onDeactivate(schedule.id) },
+                                onEdit = { onEditSchedule(schedule) },
                                 onDelete = { onDelete(schedule) },
                             )
                         }
@@ -256,6 +260,7 @@ private fun ScheduleCard(
     enabled: Boolean,
     onActivate: () -> Unit,
     onDeactivate: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -293,6 +298,9 @@ private fun ScheduleCard(
                     )
                 )
             }
+            TextButton(onClick = onEdit, enabled = enabled) {
+                Text(stringResource(R.string.edit))
+            }
             TextButton(onClick = onDelete, enabled = enabled) {
                 Text(stringResource(R.string.delete))
             }
@@ -300,9 +308,10 @@ private fun ScheduleCard(
     }
 }
 
-private fun scheduleCommandMessage(
+fun scheduleCommandMessage(
     context: android.content.Context,
     result: ScheduleCommandResult,
+    edited: Boolean = false,
 ): String {
     return when (result.deviceStatus) {
         "accepted" -> when (result.deviceDetail) {
@@ -313,7 +322,9 @@ private fun scheduleCommandMessage(
         "timeout" -> context.getString(R.string.schedule_timeout)
         "rejected" -> context.getString(R.string.schedule_rejected)
         "publish_failed" -> context.getString(R.string.schedule_publish_failed)
-        "not_sent" -> context.getString(R.string.schedule_deleted)
+        "not_sent" -> context.getString(
+            if (edited) R.string.schedule_edit_inactive else R.string.schedule_deleted
+        )
         else -> result.deviceStatus
     }
 }

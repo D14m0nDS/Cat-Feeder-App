@@ -34,4 +34,7 @@
     <string name="schedule_delete_body">Да се изтрие ли %1$s? Ако е активен, хранилката го изчиства.</string>
     <string name="schedule_name_required">Въведи име.</string>
     <string name="schedule_invalid_time">Ползвай час като 08:00.</string>
+    <string name="edit_schedule">Редактирай графика</string>
+    <string name="edit">Редактирай</string>
+    <string name="schedule_edit_inactive">Графикът е записан. Хранилката не е променена.</string>
 </resources>
