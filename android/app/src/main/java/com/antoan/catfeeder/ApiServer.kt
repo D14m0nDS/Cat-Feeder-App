@@ -11,7 +11,7 @@ object ApiServer {
     private val baseUrlPattern = Regex("^https?://[^\\s/]+(?::\\d+)?/$")
 
     fun current(context: Context): String {
-        return preferences(context).getString(KEY_BASE_URL, EMULATOR) ?: EMULATOR
+        return preferences(context).getString(KEY_BASE_URL, null) ?: BuildConfig.API_BASE_URL
     }
 
     fun save(context: Context, baseUrl: String) {

@@ -30,12 +30,24 @@ android {
             )
         }
     }
+    flavorDimensions += "target"
+    productFlavors {
+        create("emulator") {
+            dimension = "target"
+            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8002/\"")
+        }
+        create("phone") {
+            dimension = "target"
+            buildConfigField("String", "API_BASE_URL", "\"http://192.168.1.2:8002/\"")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
