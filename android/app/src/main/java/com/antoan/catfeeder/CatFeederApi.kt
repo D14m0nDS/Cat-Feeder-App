@@ -99,7 +99,7 @@ interface CatFeederApi {
     fun deviceStatus(): Call<DeviceStatusBody>
 }
 
-fun createCatFeederApi(baseUrl: String = ScheduleRepository.EMULATOR_API_BASE_URL): CatFeederApi {
+fun createCatFeederApi(baseUrl: String = BuildConfig.API_BASE_URL): CatFeederApi {
     val client = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)

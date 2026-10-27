@@ -32,10 +32,6 @@ class MainActivity : ComponentActivity() {
             var screen by remember { mutableStateOf(start) }
             var listNotice by remember { mutableStateOf<String?>(null) }
             var scheduleToEdit by remember { mutableStateOf<ScheduleSummary?>(null) }
-            val apiBaseUrl = ApiServer.current(this)
-            val repository = remember(apiBaseUrl) {
-                ScheduleRepository(createCatFeederApi(apiBaseUrl))
-            }
 
             CatFeederTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
@@ -49,7 +45,6 @@ class MainActivity : ComponentActivity() {
                         )
 
                         AppScreen.Schedules -> ScheduleListScreen(
-                            repository = repository,
                             modifier = Modifier.padding(innerPadding),
                             onOpenSettings = { screen = AppScreen.Settings },
                             onCreateSchedule = { screen = AppScreen.CreateSchedule },
@@ -62,7 +57,6 @@ class MainActivity : ComponentActivity() {
                         )
 
                         AppScreen.EditSchedule -> CreateScheduleScreen(
-                            repository = repository,
                             modifier = Modifier.padding(innerPadding),
                             existing = scheduleToEdit,
                             onBack = { screen = AppScreen.Schedules },
@@ -73,7 +67,6 @@ class MainActivity : ComponentActivity() {
                         )
 
                         AppScreen.CreateSchedule -> CreateScheduleScreen(
-                            repository = repository,
                             modifier = Modifier.padding(innerPadding),
                             onBack = { screen = AppScreen.Schedules },
                             onCreated = { message ->
@@ -85,17 +78,10 @@ class MainActivity : ComponentActivity() {
                         AppScreen.Settings -> LanguageSettingsScreen(
                             modifier = Modifier.padding(innerPadding),
                             selectedCode = AppLanguage.currentCode(this),
-                            currentBaseUrl = apiBaseUrl,
                             onBack = { screen = AppScreen.Schedules },
                             onSelected = { languageCode ->
                                 if (languageCode != AppLanguage.currentCode(this)) {
                                     AppLanguage.save(this, languageCode)
-                                    recreate()
-                                }
-                            },
-                            onAddressSaved = { baseUrl ->
-                                if (baseUrl != ApiServer.current(this)) {
-                                    ApiServer.save(this, baseUrl)
                                     recreate()
                                 }
                             },

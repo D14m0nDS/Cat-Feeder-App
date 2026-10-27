@@ -60,7 +60,6 @@ class ScheduleRepository(
     }
 
     companion object {
-        const val EMULATOR_API_BASE_URL = ApiServer.EMULATOR
         const val WATER_DURATION_MS = 3000
     }
 }
