@@ -35,8 +35,16 @@ bool slotAnnounced[MAX_SLOTS] = {false};
 char slotFiredStamp[MAX_SLOTS][17] = {};
 
 void resetDryRun() {
+  char stamp[17];
+  bool haveStamp = formatLocalStamp(stamp, sizeof(stamp));
+  const char* currentMinute = haveStamp ? stamp + 11 : "";
+
   for (int i = 0; i < MAX_SLOTS; i++) {
-    slotAnnounced[i] = false;
+    bool alreadyLogged = haveStamp
+      && i < scheduleCount
+      && strcmp(scheduleSlots[i].time, currentMinute) == 0
+      && strcmp(slotFiredStamp[i], stamp) == 0;
+    slotAnnounced[i] = alreadyLogged;
   }
 }
 
