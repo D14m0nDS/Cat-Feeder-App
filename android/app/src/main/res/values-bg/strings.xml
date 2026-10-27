@@ -50,4 +50,10 @@
     <string name="feeder_status_rejected">Хранилката отхвърли заявката за състояние.</string>
     <string name="feeder_status_unknown">Състояние: %1$s.</string>
     <string name="feeder_status_refresh">Обнови състоянието</string>
+    <string name="settings_server">Адрес на хранилката</string>
+    <string name="settings_server_help">Емулаторът е за този компютър. Този лаптоп е за телефон в същата Wi-Fi мрежа.</string>
+    <string name="settings_server_emulator">Емулатор</string>
+    <string name="settings_server_laptop">Този лаптоп</string>
+    <string name="settings_server_save">Запази адреса</string>
+    <string name="settings_server_invalid">Въведете адрес като http://192.168.1.2:8002/</string>
 </resources>

@@ -50,4 +50,10 @@
     <string name="feeder_status_rejected">The feeder rejected the status request.</string>
     <string name="feeder_status_unknown">Feeder status: %1$s.</string>
     <string name="feeder_status_refresh">Refresh status</string>
+    <string name="settings_server">Feeder address</string>
+    <string name="settings_server_help">Emulator is for this computer. This laptop is for a phone on the same Wi-Fi.</string>
+    <string name="settings_server_emulator">Emulator</string>
+    <string name="settings_server_laptop">This laptop</string>
+    <string name="settings_server_save">Save address</string>
+    <string name="settings_server_invalid">Enter an address like http://192.168.1.2:8002/</string>
 </resources>
