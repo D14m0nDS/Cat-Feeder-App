@@ -580,7 +580,7 @@ void loop() {
 
   unsigned long now = millis();
 
-  if (now - lastPublish > 5000) {
+  if (now - lastPublish > 60000) {
     lastPublish = now;
 
     String message = "{";
