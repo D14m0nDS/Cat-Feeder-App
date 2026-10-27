@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -91,7 +93,7 @@ fun ScheduleListScreen(
         onDispose { }
     }
 
-    fun changeSchedule(block: () -> ScheduleCommandResult) {
+    fun changeSchedule(reload: Boolean = true, block: () -> ScheduleCommandResult) {
         if (busy) {
             return
         }
@@ -109,7 +111,9 @@ fun ScheduleListScreen(
                 outcome.fold(
                     onSuccess = { result ->
                         notice = scheduleCommandMessage(context, result)
-                        reloadToken += 1
+                        if (reload) {
+                            reloadToken += 1
+                        }
                     },
                     onFailure = { error ->
                         notice = context.getString(
@@ -132,6 +136,11 @@ fun ScheduleListScreen(
         onActivate = { scheduleId -> changeSchedule { repository.activate(scheduleId) } },
         onDeactivate = { scheduleId -> changeSchedule { repository.deactivate(scheduleId) } },
         onDelete = { schedule -> pendingDelete = schedule },
+        onFeed = { compartments ->
+            changeSchedule(reload = false) { repository.feed(compartments) }
+        },
+        onWater = { changeSchedule(reload = false) { repository.water() } },
+        onStop = { changeSchedule(reload = false) { repository.stop() } },
         modifier = modifier,
     )
 
@@ -175,6 +184,9 @@ fun ScheduleListContent(
     onActivate: (String) -> Unit = {},
     onDeactivate: (String) -> Unit = {},
     onDelete: (ScheduleSummary) -> Unit = {},
+    onFeed: (Int) -> Unit = {},
+    onWater: () -> Unit = {},
+    onStop: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -198,6 +210,12 @@ fun ScheduleListContent(
         TextButton(onClick = onCreateSchedule, enabled = !busy) {
             Text(stringResource(R.string.new_schedule))
         }
+        ManualControls(
+            enabled = !busy,
+            onFeed = onFeed,
+            onWater = onWater,
+            onStop = onStop,
+        )
         if (notice != null) {
             Text(
                 text = notice,
@@ -249,6 +267,63 @@ fun ScheduleListContent(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ManualControls(
+    enabled: Boolean,
+    onFeed: (Int) -> Unit,
+    onWater: () -> Unit,
+    onStop: () -> Unit,
+) {
+    var compartments by remember { mutableIntStateOf(1) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.manual_controls),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(stringResource(R.string.feed_compartments))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (count in 1..3) {
+                if (count == compartments) {
+                    Button(
+                        onClick = { compartments = count },
+                        enabled = enabled,
+                    ) {
+                        Text(count.toString())
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { compartments = count },
+                        enabled = enabled,
+                    ) {
+                        Text(count.toString())
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = { onFeed(compartments) },
+                enabled = enabled,
+            ) {
+                Text(stringResource(R.string.feed_action))
+            }
+            Button(
+                onClick = onWater,
+                enabled = enabled,
+            ) {
+                Text(stringResource(R.string.water_action))
+            }
+            Button(
+                onClick = onStop,
+                enabled = enabled,
+            ) {
+                Text(stringResource(R.string.stop_action))
             }
         }
     }
@@ -321,6 +396,7 @@ fun scheduleCommandMessage(
         }
         "timeout" -> context.getString(R.string.schedule_timeout)
         "rejected" -> context.getString(R.string.schedule_rejected)
+        "logged" -> context.getString(R.string.device_logged)
         "publish_failed" -> context.getString(R.string.schedule_publish_failed)
         "not_sent" -> context.getString(
             if (edited) R.string.schedule_edit_inactive else R.string.schedule_deleted

@@ -37,4 +37,10 @@
     <string name="edit_schedule">Edit schedule</string>
     <string name="edit">Edit</string>
     <string name="schedule_edit_inactive">Schedule saved. The feeder was not changed.</string>
+    <string name="manual_controls">Manual</string>
+    <string name="feed_compartments">Feed compartments</string>
+    <string name="feed_action">Feed</string>
+    <string name="water_action">Water · 3 s</string>
+    <string name="stop_action">Stop</string>
+    <string name="device_logged">The feeder logged the command. Nothing moved.</string>
 </resources>

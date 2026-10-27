@@ -43,8 +43,21 @@ class ScheduleRepository(
         return api.deactivateSchedule(scheduleId).execute().bodyOrThrow().toCommandResult()
     }
 
+    fun feed(compartments: Int): ScheduleCommandResult {
+        return api.feed(FeedCommandBody(compartments)).execute().bodyOrThrow().toCommandResult()
+    }
+
+    fun water(): ScheduleCommandResult {
+        return api.water(WaterCommandBody(WATER_DURATION_MS)).execute().bodyOrThrow().toCommandResult()
+    }
+
+    fun stop(): ScheduleCommandResult {
+        return api.stop().execute().bodyOrThrow().toCommandResult()
+    }
+
     companion object {
         const val EMULATOR_API_BASE_URL = "http://10.0.2.2:8002/"
+        const val WATER_DURATION_MS = 3000
     }
 }
 
@@ -67,6 +80,13 @@ private fun ScheduleResponse.toSummary(): ScheduleSummary {
 private fun ScheduleResponse.toCommandResult(): ScheduleCommandResult {
     return ScheduleCommandResult(
         deviceStatus = deviceStatus ?: "unknown",
+        deviceDetail = deviceDetail,
+    )
+}
+
+private fun DeviceCommandResponse.toCommandResult(): ScheduleCommandResult {
+    return ScheduleCommandResult(
+        deviceStatus = deviceStatus,
         deviceDetail = deviceDetail,
     )
 }

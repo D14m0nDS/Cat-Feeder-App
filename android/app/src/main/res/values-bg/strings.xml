@@ -37,4 +37,10 @@
     <string name="edit_schedule">Редактирай графика</string>
     <string name="edit">Редактирай</string>
     <string name="schedule_edit_inactive">Графикът е записан. Хранилката не е променена.</string>
+    <string name="manual_controls">Ръчно</string>
+    <string name="feed_compartments">Отделения за храна</string>
+    <string name="feed_action">Храни</string>
+    <string name="water_action">Вода · 3 с</string>
+    <string name="stop_action">Стоп</string>
+    <string name="device_logged">Хранилката записа командата. Нищо не помръдна.</string>
 </resources>
