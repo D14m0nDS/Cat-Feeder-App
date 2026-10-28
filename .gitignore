@@ -506,6 +506,7 @@ postgres-data/
 Thumbs.db
 
 AGENTS.md
+progress.md
 
 ### VisualStudioCode ###
 .vscode/*

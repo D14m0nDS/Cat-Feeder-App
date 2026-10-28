@@ -35,7 +35,7 @@ data class SlotDraft(
 
 @Composable
 fun CreateScheduleScreen(
-    repository: ScheduleRepository = ScheduleRepository(),
+    repositoryOverride: ScheduleRepository? = null,
     existing: ScheduleSummary? = null,
     onBack: () -> Unit,
     onCreated: (String) -> Unit,
@@ -51,6 +51,9 @@ fun CreateScheduleScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val repository = repositoryOverride ?: remember(context) {
+        ScheduleRepository(context.applicationContext)
+    }
 
     Column(
         modifier = modifier

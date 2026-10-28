@@ -64,7 +64,7 @@ sealed interface FeederStatusState {
 
 @Composable
 fun ScheduleListScreen(
-    repository: ScheduleRepository = ScheduleRepository(),
+    repositoryOverride: ScheduleRepository? = null,
     onOpenSettings: () -> Unit = {},
     onCreateSchedule: () -> Unit = {},
     onEditSchedule: (ScheduleSummary) -> Unit = {},
@@ -80,6 +80,9 @@ fun ScheduleListScreen(
     var feederStatus by remember { mutableStateOf<FeederStatusState>(FeederStatusState.Loading) }
     var statusToken by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
+    val repository = repositoryOverride ?: remember(context) {
+        ScheduleRepository(context.applicationContext)
+    }
 
     DisposableEffect(initialNotice) {
         if (initialNotice != null) {

@@ -1,11 +1,14 @@
 package com.antoan.catfeeder
 
+import android.content.Context
 import org.json.JSONObject
 import retrofit2.Response
 
 class ScheduleRepository(
-    private val api: CatFeederApi = createCatFeederApi(),
+    context: Context,
+    private val api: CatFeederApi = createCatFeederApi(context),
 ) {
+    private val appContext = context.applicationContext
     fun fetchSchedules(): List<ScheduleSummary> {
         return api.listSchedules().execute().bodyOrThrow().map { schedule ->
             schedule.toSummary()
@@ -59,6 +62,32 @@ class ScheduleRepository(
         return api.deviceStatus().execute().bodyOrThrow()
     }
 
+    private fun <T> Response<T>.bodyOrThrow(): T {
+        if (!isSuccessful) {
+            when (code()) {
+                401 -> throw IllegalStateException(
+                    appContext.getString(R.string.api_key_rejected),
+                )
+                429 -> throw IllegalStateException(
+                    appContext.getString(R.string.command_rate_limited),
+                )
+            }
+            val raw = errorBody()?.string().orEmpty()
+            val detail = try {
+                JSONObject(raw).opt("detail")?.toString().orEmpty()
+            } catch (_: Exception) {
+                ""
+            }
+            val message = if (detail.isNotBlank() && !detail.startsWith("[")) {
+                detail
+            } else {
+                "HTTP ${code()}"
+            }
+            throw IllegalStateException(message)
+        }
+        return body() ?: throw IllegalStateException("HTTP ${code()}")
+    }
+
     companion object {
         const val WATER_DURATION_MS = 3000
     }
@@ -92,22 +121,4 @@ private fun DeviceCommandResponse.toCommandResult(): ScheduleCommandResult {
         deviceStatus = deviceStatus,
         deviceDetail = deviceDetail,
     )
-}
-
-private fun <T> Response<T>.bodyOrThrow(): T {
-    if (!isSuccessful) {
-        val raw = errorBody()?.string().orEmpty()
-        val detail = try {
-            JSONObject(raw).opt("detail")?.toString().orEmpty()
-        } catch (_: Exception) {
-            ""
-        }
-        val message = if (detail.isNotBlank() && !detail.startsWith("[")) {
-            detail
-        } else {
-            "HTTP ${code()}"
-        }
-        throw IllegalStateException(message)
-    }
-    return body() ?: throw IllegalStateException("HTTP ${code()}")
 }

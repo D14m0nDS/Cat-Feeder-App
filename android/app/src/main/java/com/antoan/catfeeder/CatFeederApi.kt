@@ -1,5 +1,6 @@
 package com.antoan.catfeeder
 
+import android.content.Context
 import com.google.gson.annotations.SerializedName
 import okhttp3.OkHttpClient
 import retrofit2.Call
@@ -99,8 +100,23 @@ interface CatFeederApi {
     fun deviceStatus(): Call<DeviceStatusBody>
 }
 
-fun createCatFeederApi(baseUrl: String = BuildConfig.API_BASE_URL): CatFeederApi {
+fun createCatFeederApi(
+    context: Context,
+    baseUrl: String = BuildConfig.API_BASE_URL,
+): CatFeederApi {
+    val appContext = context.applicationContext
     val client = OkHttpClient.Builder()
+        .addInterceptor { chain ->
+            val key = ApiCredential.read(appContext)
+            val request = if (key.isEmpty()) {
+                chain.request()
+            } else {
+                chain.request().newBuilder()
+                    .header("X-API-Key", key)
+                    .build()
+            }
+            chain.proceed(request)
+        }
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()

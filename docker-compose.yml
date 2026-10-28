@@ -15,8 +15,6 @@ services:
     restart: unless-stopped
     env_file:
       - .env
-    ports:
-      - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
   api:
@@ -28,10 +26,17 @@ services:
       - db
     env_file:
       - .env
-    ports:
-      - "8000:8000"
+    networks:
+      default:
+      reverse-proxy:
+        aliases:
+          - cat-feeder-api
   
 volumes:
   postgres-data:
     name: cat-feeder-system_postgres-data
+    external: true
+
+networks:
+  reverse-proxy:
     external: true

@@ -10,6 +10,12 @@
     <string name="schedule_slot">%1$s · %2$d отделения</string>
     <string name="settings">Настройки</string>
     <string name="settings_language">Език</string>
+    <string name="settings_api_key">Ключ за достъп</string>
+    <string name="settings_api_key_help">Постави ключа от сървъра веднъж. Той остава на този телефон и не е част от инсталацията.</string>
+    <string name="settings_api_key_saved">На този телефон има записан ключ.</string>
+    <string name="settings_api_key_missing">Няма записан ключ. Приложението не може да говори със сървъра, докато не го поставиш.</string>
+    <string name="api_key_rejected">Сървърът отказа ключа. Провери Настройки.</string>
+    <string name="command_rate_limited">Изчакай преди да повториш командата.</string>
     <string name="back">Назад</string>
     <string name="schedule_activate">Активирай</string>
     <string name="schedule_deactivate">Спри</string>

@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from app.auth import require_api_key
 from app.db import get_db
 from app.mqtt_client import publish_command_and_wait
 from app.schemas import (
@@ -19,6 +20,7 @@ from app.models import ScheduleFeeding, Schedule
 
 router = APIRouter(
     tags=["Schedule"],
+    dependencies=[Depends(require_api_key)],
 )
 
 

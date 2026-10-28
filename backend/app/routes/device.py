@@ -1,15 +1,31 @@
 from uuid import uuid4
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from app.auth import require_api_key
+from app.command_guard import command_guard
 from app.schemas import DeviceCommandResponse, DeviceStatusResponse, FeedRequest, WaterRequest
 from app.mqtt_client import publish_command_and_wait
 
 router = APIRouter(
     prefix="/device",
     tags=["Device"],
+    dependencies=[Depends(require_api_key)],
 )
 
+_GUARDED_COMMANDS = {
+    "dispense_food": "feed",
+    "pump_water": "water",
+    "stop_all": "stop",
+}
+
 def wait_for_device(payload: dict) -> DeviceCommandResponse:
+    command = payload["command"]
+
+    with command_guard.hold(_GUARDED_COMMANDS[command]):
+        return _wait_for_device(payload)
+
+
+def _wait_for_device(payload: dict) -> DeviceCommandResponse:
     command = payload["command"]
 
     try:

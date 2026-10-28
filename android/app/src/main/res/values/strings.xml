@@ -10,6 +10,12 @@
     <string name="schedule_slot">%1$s · %2$d compartments</string>
     <string name="settings">Settings</string>
     <string name="settings_language">Language</string>
+    <string name="settings_api_key">Access key</string>
+    <string name="settings_api_key_help">Paste the key from the server once. It stays on this phone and is not part of the app install.</string>
+    <string name="settings_api_key_saved">A key is saved on this phone.</string>
+    <string name="settings_api_key_missing">No key is saved. The app cannot talk to the server until you paste one.</string>
+    <string name="api_key_rejected">The server rejected the access key. Check Settings.</string>
+    <string name="command_rate_limited">Wait before repeating that command.</string>
     <string name="back">Back</string>
     <string name="schedule_activate">Activate</string>
     <string name="schedule_deactivate">Deactivate</string>
