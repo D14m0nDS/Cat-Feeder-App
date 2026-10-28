@@ -1,5 +1,6 @@
 from paho.mqtt import client as mqtt
 import json
+import os
 import threading
 import time
 
@@ -157,11 +158,24 @@ def on_message(client, userdata, message):
         print(f"Failed to process MQTT message: {error}")
 
 
+def apply_mqtt_credentials(client) -> None:
+    username = os.getenv("MQTT_USERNAME", "").strip()
+    password = os.getenv("MQTT_PASSWORD", "")
+    if not username and password == "":
+        return
+    if not username or password == "":
+        raise RuntimeError(
+            "MQTT_USERNAME and MQTT_PASSWORD must both be set"
+        )
+    client.username_pw_set(username, password)
+
+
 def connect_mqtt():
     print("Connecting to MQTT broker...")
 
     mqtt_client.on_connect = on_connect
     mqtt_client.on_message = on_message
+    apply_mqtt_credentials(mqtt_client)
 
     mqtt_client.connect(
         MQTT_HOST, 

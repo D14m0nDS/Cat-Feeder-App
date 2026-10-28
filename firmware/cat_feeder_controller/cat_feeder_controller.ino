@@ -4,12 +4,7 @@
 #include <Preferences.h>
 #include <time.h>
 #include <sys/time.h>
-
-const char* WIFI_SSID = "VIVACOM_FiberNet_0396";
-const char* WIFI_PASSWORD = "0224617049";
-
-const char* MQTT_SERVER = "192.168.1.91";
-const int MQTT_PORT = 1883;
+#include "secrets.h"
 
 const char* TOPIC_STATUS = "catfeeder/device/status";
 const char* TOPIC_TELEMETRY = "catfeeder/device/telemetry";
@@ -29,6 +24,9 @@ FeedingSlot scheduleSlots[MAX_SLOTS];
 int scheduleCount = 0;
 
 unsigned long lastPublish = 0;
+unsigned long lastWifiAttempt = 0;
+unsigned long lastMqttAttempt = 0;
+bool wifiAnnounced = false;
 bool clockIsSet = false;
 int clockOffsetMinutes = 0;
 bool slotAnnounced[MAX_SLOTS] = {false};
@@ -336,20 +334,25 @@ bool storeSchedule(JsonArray feedings) {
 }
 
 void connectToWiFi() {
-  Serial.println();
-  Serial.println("Connecting to WiFi...");
-
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
+  if (WiFi.status() == WL_CONNECTED) {
+    if (!wifiAnnounced) {
+      Serial.println();
+      Serial.println("WiFi connected!");
+      Serial.print("ESP32 IP: ");
+      Serial.println(WiFi.localIP());
+      wifiAnnounced = true;
+    }
+    return;
   }
 
-  Serial.println();
-  Serial.println("WiFi connected!");
-  Serial.print("ESP32 IP: ");
-  Serial.println(WiFi.localIP());
+  wifiAnnounced = false;
+  unsigned long now = millis();
+  if (lastWifiAttempt != 0 && now - lastWifiAttempt < 5000) {
+    return;
+  }
+  lastWifiAttempt = now;
+  Serial.println("Connecting to WiFi...");
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 }
 
 void publishResult(const char* commandId, const char* command, const char* result, const char* status) {
@@ -522,30 +525,43 @@ void handleCommand(char* topic, byte* payload, unsigned int length) {
 }
 
 void connectToMQTT() {
-  while (!mqttClient.connected()) {
-    Serial.print("Connecting to MQTT broker... ");
-
-    String clientId = "catfeeder-esp32-";
-    clientId += String((uint32_t)ESP.getEfuseMac(), HEX);
-
-    if (mqttClient.connect(clientId.c_str())) {
-      Serial.println("connected!");
-
-      mqttClient.subscribe(TOPIC_COMMANDS);
-      Serial.print("Subscribed to: ");
-      Serial.println(TOPIC_COMMANDS);
-
-      mqttClient.publish(TOPIC_STATUS, "online");
-      mqttClient.publish(TOPIC_TELEMETRY, "ESP32 connected to MQTT broker");
-
-    } else {
-      Serial.print("failed, rc=");
-      Serial.print(mqttClient.state());
-      Serial.println(" retrying in 3 seconds");
-
-      delay(3000);
-    }
+  if (WiFi.status() != WL_CONNECTED || mqttClient.connected()) {
+    return;
   }
+
+  unsigned long now = millis();
+  if (lastMqttAttempt != 0 && now - lastMqttAttempt < 3000) {
+    return;
+  }
+  lastMqttAttempt = now;
+
+  Serial.print("Connecting to MQTT broker... ");
+  String clientId = "catfeeder-esp32-";
+  clientId += String((uint32_t)ESP.getEfuseMac(), HEX);
+
+  bool connected;
+  if (MQTT_USERNAME[0] == '\0') {
+    connected = mqttClient.connect(clientId.c_str());
+  } else {
+    connected = mqttClient.connect(
+      clientId.c_str(),
+      MQTT_USERNAME,
+      MQTT_PASSWORD
+    );
+  }
+
+  if (connected) {
+    Serial.println("connected!");
+    mqttClient.subscribe(TOPIC_COMMANDS);
+    Serial.print("Subscribed to: ");
+    Serial.println(TOPIC_COMMANDS);
+    mqttClient.publish(TOPIC_STATUS, "online");
+    mqttClient.publish(TOPIC_TELEMETRY, "ESP32 connected to MQTT broker");
+    return;
+  }
+
+  Serial.print("failed, rc=");
+  Serial.println(mqttClient.state());
 }
 
 void setup() {
@@ -570,17 +586,15 @@ void setup() {
 }
 
 void loop() {
-  if (!mqttClient.connected()) {
-    connectToMQTT();
-  }
-
+  connectToWiFi();
+  connectToMQTT();
   mqttClient.loop();
   checkScheduleDryRun();
   rememberClockMinute();
 
   unsigned long now = millis();
 
-  if (now - lastPublish > 60000) {
+  if (mqttClient.connected() && now - lastPublish > 60000) {
     lastPublish = now;
 
     String message = "{";
@@ -603,4 +617,6 @@ void loop() {
     Serial.print("Published telemetry: ");
     Serial.println(message);
   }
+
+  delay(50);
 }

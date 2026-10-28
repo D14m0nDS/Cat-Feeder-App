@@ -490,6 +490,9 @@ pyrightconfig.json
 .env
 .env.*
 !.env.example
+firmware/cat_feeder_controller/secrets.h
+mosquitto/config/passwords
+mosquitto/config/mqtt.local.env
 
 # Docker / local runtime data
 mosquitto/data/

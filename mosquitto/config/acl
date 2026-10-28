@@ -1,0 +1,14 @@
+# Least privilege for the two MQTT accounts.
+# Not loaded until mosquitto.conf sets acl_file.
+# Do not add anonymous topic rules here.
+
+user catfeeder-api
+topic read catfeeder/device/command-result
+topic read catfeeder/device/status
+topic write catfeeder/device/commands
+
+user catfeeder-device
+topic read catfeeder/device/commands
+topic write catfeeder/device/command-result
+topic write catfeeder/device/status
+topic write catfeeder/device/telemetry

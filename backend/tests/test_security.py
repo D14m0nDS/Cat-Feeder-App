@@ -1,10 +1,12 @@
 import os
 import unittest
+from unittest.mock import Mock
 
 from fastapi import HTTPException
 
 from app.auth import keys_match, require_api_key, require_configured_key
 from app.command_guard import CommandGuard
+from app.mqtt_client import apply_mqtt_credentials
 
 
 class AuthTests(unittest.TestCase):
@@ -75,6 +77,34 @@ class CommandGuardTests(unittest.TestCase):
                 raise RuntimeError("mqtt failed")
         self.guard._last_accepted["stop"] = 0
         self.guard.reserve("stop", now=2)
+
+
+class MqttCredentialTests(unittest.TestCase):
+    def tearDown(self):
+        os.environ.pop("MQTT_USERNAME", None)
+        os.environ.pop("MQTT_PASSWORD", None)
+
+    def test_missing_credentials_stay_anonymous(self):
+        client = Mock()
+        apply_mqtt_credentials(client)
+        client.username_pw_set.assert_not_called()
+
+    def test_both_credentials_are_applied(self):
+        os.environ["MQTT_USERNAME"] = "catfeeder-api"
+        os.environ["MQTT_PASSWORD"] = "local-test-password"
+        client = Mock()
+        apply_mqtt_credentials(client)
+        client.username_pw_set.assert_called_once_with(
+            "catfeeder-api",
+            "local-test-password",
+        )
+
+    def test_partial_credentials_fail_closed(self):
+        os.environ["MQTT_USERNAME"] = "catfeeder-api"
+        client = Mock()
+        with self.assertRaises(RuntimeError):
+            apply_mqtt_credentials(client)
+        client.username_pw_set.assert_not_called()
 
 
 if __name__ == "__main__":
