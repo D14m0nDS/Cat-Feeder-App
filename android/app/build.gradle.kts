@@ -38,7 +38,7 @@ android {
         }
         create("phone") {
             dimension = "target"
-            buildConfigField("String", "API_BASE_URL", "\"http://192.168.1.2:8002/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://smartcatfeeder.duckdns.org/\"")
         }
     }
     compileOptions {
