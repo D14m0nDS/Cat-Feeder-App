@@ -8,7 +8,7 @@
 const char* WIFI_SSID = "VIVACOM_FiberNet_0396";
 const char* WIFI_PASSWORD = "0224617049";
 
-const char* MQTT_SERVER = "192.168.1.2";
+const char* MQTT_SERVER = "192.168.1.91";
 const int MQTT_PORT = 1883;
 
 const char* TOPIC_STATUS = "catfeeder/device/status";
