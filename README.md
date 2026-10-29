@@ -29,11 +29,11 @@ The phone never talks to the ESP32. It calls FastAPI. FastAPI talks to the feede
 | Backend | Python, FastAPI, PostgreSQL, SQLAlchemy, Alembic. |
 | Device | ESP32 firmware in `firmware/cat_feeder_controller/`. |
 | Messaging | Eclipse Mosquitto. The API uses the Paho MQTT client. |
-| Server | Docker Compose on the Windows laptop at `192.168.1.91`. |
+| Server | Docker Compose. Caddy and DuckDNS stay in a separate repository. |
 
 ## How it connects to the infrastructure server
 
-Caddy and DuckDNS are not in this repository. They live in [D14m0nDS/InfrastructureServer](https://github.com/D14m0nDS/InfrastructureServer), checked out at `C:\Users\Victoria\server-infrastructure`. That project also serves FormulaTracker. Do not add a second Caddy or DuckDNS service here.
+Caddy and DuckDNS are not in this repository. Clone [D14m0nDS/InfrastructureServer](https://github.com/D14m0nDS/InfrastructureServer) separately and start it before this stack. That project also serves FormulaTracker. Do not add a second Caddy or DuckDNS service here.
 
 ```mermaid
 flowchart LR
@@ -48,7 +48,7 @@ flowchart LR
   caddy -->|cat-feeder-api:8000| api
   api --> db
   api -->|mqtt:1883| mqtt
-  esp -->|192.168.1.91:1883| mqtt
+  esp -->|LAN address:1883| mqtt
 ```
 
 On the server, Caddy's site `smartcatfeeder.duckdns.org` reverse-proxies to `cat-feeder-api:8000`. Caddy does not ask for a password on this hostname. FastAPI checks the `X-API-Key` header. FormulaTracker uses Caddy basic auth; this app does not.
@@ -61,7 +61,7 @@ Published ports:
 | --- | --- | --- |
 | 443, and 80 for certificates | Caddy, in the infrastructure project | Public HTTPS for `smartcatfeeder.duckdns.org` |
 | none | FastAPI and PostgreSQL | Container network only |
-| 1883 | Mosquitto, bound to `0.0.0.0:1883:1883` | LAN IPv4 only. No TLS. The ESP32 uses `192.168.1.91:1883` |
+| 1883 | Mosquitto, bound to `0.0.0.0:1883:1883` | LAN IPv4 only. No TLS. The ESP32 uses the Docker host's LAN address, port 1883. |
 
 Do not publish the API or the database on the host, and do not forward port 1883 on the router.
 
@@ -90,7 +90,7 @@ docker compose up -d --build --no-deps api
 
 Recreating the API can publish a schedule sync. Do that in a planned window. Do not call feed or water just to test the deploy.
 
-Alembic on this machine runs inside the API image:
+Run Alembic inside the API image. The host does not need its own Alembic install, and PostgreSQL is not published on the host:
 
 ```powershell
 docker-compose run --rm --no-deps -v "${PWD}/backend:/app" -w /app api alembic upgrade head
@@ -108,7 +108,7 @@ The `emulator` variant is not usable against the current Compose file, because i
 
 ## ESP32
 
-Copy `firmware/cat_feeder_controller/secrets.h.example` to `secrets.h` in the same folder. Set the Wi-Fi details and the `catfeeder-device` password. `secrets.h` is gitignored. The broker address in the example is `192.168.1.91`, port `1883`.
+Copy `firmware/cat_feeder_controller/secrets.h.example` to `secrets.h` in the same folder. Set the Wi-Fi details, the Docker host's LAN address, and the `catfeeder-device` password. `secrets.h` is gitignored. The broker port is `1883`.
 
 MQTT reconnect waits between attempts and does not block the local schedule check.
 
