@@ -4,7 +4,7 @@ services:
     container_name: cat-feeder-mqtt
     restart: unless-stopped
     ports:
-      - "1883:1883"
+      - "0.0.0.0:1883:1883"
     volumes:
       - ./mosquitto/config:/mosquitto/config
       - ./mosquitto/data:/mosquitto/data
